@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, LayoutChangeEvent, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, LayoutChangeEvent, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { C, F, inr } from '../theme';
 import { useStore } from '../store';
 import { confirmDestructive, useToast } from '../ui';
@@ -119,6 +119,10 @@ export default function BookingForm() {
   const onCard = (k: string) => (e: LayoutChangeEvent) =>
     { cardY.current[k] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; };
   const revealCard = (k: string, always = false) => {
+    /* On a phone browser the browser itself scrolls the tapped box into view
+       as the keyboard rises; a second animated scroll from us at the same
+       moment is what made the keyboard opening look jerky. */
+    if (!always && Platform.OS === 'web') return;
     const c = cardY.current[k];
     if (!c) return;
     const { y: off, h } = view.current;

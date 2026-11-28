@@ -9,7 +9,7 @@ import {
   Manrope_700Bold, Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 import { C, F, G } from './src/theme';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Backdrop, Glass, TabStage } from './src/motion';
 import { ToastProvider, ConfirmHost, Loader, Segmented, Sheet, Btn } from './src/ui';
 import { StoreProvider, useStore, Tab, AddSeg } from './src/store';
@@ -47,11 +47,11 @@ import { Platform } from 'react-native';
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   let vp = document.querySelector('meta[name="viewport"]');
   if (!vp) { vp = document.createElement('meta'); vp.setAttribute('name', 'viewport'); document.head.appendChild(vp); }
-  vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-visual');
   const css = document.createElement('style');
   css.textContent = `html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
 input, textarea, select { font-size: 16px !important; }
-input[type=date], input[type=time] { font-family: Manrope_500Medium, system-ui, sans-serif; }`;
+input[type=date], input[type=time], input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit { font-family: Manrope_500Medium, system-ui, sans-serif !important; }`;
   document.head.appendChild(css);
 }
 
@@ -312,6 +312,36 @@ function Root() {
   );
 }
 
+/* Phone browsers: is the on-screen keyboard up? Flips on the tap itself
+   (focus on a text box, touch screens only) so anything reacting to it moves
+   in step with the keyboard rather than after it, and flips back once focus
+   has really left every text box. The visual viewport confirms it either way.
+   `interactive-widget=resizes-visual` (viewport tag above) keeps the page
+   itself from re-laying out under the keyboard — the main source of jank. */
+function useWebKeyboard() {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!touch) return;
+    const isField = (el: any) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/i.test(el.type || '')));
+    let t: any;
+    const onIn = (e: any) => { if (isField(e.target)) { clearTimeout(t); setOpen(true); } };
+    const onOut = () => { clearTimeout(t); t = setTimeout(() => { if (!isField(document.activeElement)) setOpen(false); }, 120); };
+    const vv = window.visualViewport;
+    const onVV = () => {
+      if (!vv) return;
+      const up = window.innerHeight - vv.height > 140;
+      if (!up && !isField(document.activeElement)) setOpen(false);
+    };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    vv?.addEventListener('resize', onVV);
+    return () => { clearTimeout(t); document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); vv?.removeEventListener('resize', onVV); };
+  }, []);
+  return open;
+}
+
 /* Floating glass pill with a sliding gold highlight under the active tab. */
 function TabBar({ tabs, active, onTab, badge, bottom }: {
   tabs: { key: Tab; label: string }[]; active: Tab; onTab: (t: Tab) => void; badge: number; bottom: number;
@@ -322,8 +352,14 @@ function TabBar({ tabs, active, onTab, badge, bottom }: {
   const x = useSharedValue(0);
   React.useEffect(() => { x.value = withSpring(idx * slot, { damping: 17, stiffness: 190, mass: 0.7 }); }, [idx, slot]);
   const hl = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  /* While typing on a phone the bar fades and sinks out of the way instead of
+     riding up on top of the keyboard. Opacity/transform only: no re-layout. */
+  const kb = useWebKeyboard();
+  const vis = useSharedValue(1);
+  React.useEffect(() => { vis.value = withTiming(kb ? 0 : 1, { duration: kb ? 140 : 220 }); }, [kb]);
+  const fade = useAnimatedStyle(() => ({ opacity: vis.value, transform: [{ translateY: (1 - vis.value) * 24 }] }));
   return (
-    <View style={{ paddingHorizontal: 14, paddingBottom: bottom, paddingTop: 6 }}>
+    <Animated.View pointerEvents={kb ? 'none' : 'auto'} style={[{ paddingHorizontal: 14, paddingBottom: bottom, paddingTop: 6 }, fade]}>
       <Glass radius={30} strong>
         <View style={st.tabbar} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
           {w > 0 ? <Animated.View style={[st.tabHl, { width: slot }, hl]} /> : null}
@@ -344,7 +380,7 @@ function TabBar({ tabs, active, onTab, badge, bottom }: {
           })}
         </View>
       </Glass>
-    </View>
+    </Animated.View>
   );
 }
 
