@@ -38,6 +38,22 @@ import { markIntroPlayed, shouldPlayIntro } from './src/intro/policy';
 import { introStarted } from './src/intro/cue';
 import { LogCtx } from './src/formkit';
 import { api } from './src/api';
+import { Platform } from 'react-native';
+
+/* Phones: stop the browser zooming in whenever a text box is tapped (iOS
+   Safari zooms on any input under 16px, and the page then stays zoomed).
+   The viewport is pinned to device width at scale 1, text boxes are 16px on
+   the web, and double-tap zoom is off. Runs once, before the first render. */
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  let vp = document.querySelector('meta[name="viewport"]');
+  if (!vp) { vp = document.createElement('meta'); vp.setAttribute('name', 'viewport'); document.head.appendChild(vp); }
+  vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  const css = document.createElement('style');
+  css.textContent = `html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+input, textarea, select { font-size: 16px !important; }
+input[type=date], input[type=time] { font-family: Manrope_500Medium, system-ui, sans-serif; }`;
+  document.head.appendChild(css);
+}
 
 // Action is the default landing tab: the app opens on what needs doing.
 // Each tab only renders if the signed-in role's rights allow it (store.tabs).
