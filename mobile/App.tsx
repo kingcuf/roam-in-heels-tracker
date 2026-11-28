@@ -324,20 +324,39 @@ function useWebKeyboard() {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     if (!touch) return;
-    const isField = (el: any) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/i.test(el.type || '')));
-    let t: any;
-    const onIn = (e: any) => { if (isField(e.target)) { clearTimeout(t); setOpen(true); } };
-    const onOut = () => { clearTimeout(t); t = setTimeout(() => { if (!isField(document.activeElement)) setOpen(false); }, 120); };
+    const isField = (el: any) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color|date|time)$/i.test(el.type || '')));
     const vv = window.visualViewport;
+    /* The keyboard is judged by the visible area, not by focus: Android's back
+       button (and iOS's keyboard-down) hide the keyboard but leave the box
+       focused, which used to leave the tab bar hidden. `full` is the tallest
+       visible area seen, so a browser that resizes the page still works. */
+    let full = vv ? vv.height : window.innerHeight;
+    const kbUp = () => (vv ? full - vv.height > 120 : isField(document.activeElement));
+    let t: any, guard: any;
+    const onIn = (e: any) => {
+      if (!isField(e.target)) return;
+      clearTimeout(t); clearTimeout(guard);
+      setOpen(true);   // move with the tap, not after the keyboard
+      /* No keyboard appeared (hardware keyboard, or it was already up and
+         dismissed): don't leave the bar hidden. */
+      guard = setTimeout(() => { if (!kbUp()) setOpen(false); }, 900);
+    };
+    const onOut = () => { clearTimeout(t); t = setTimeout(() => { if (!isField(document.activeElement) || !kbUp()) setOpen(false); }, 120); };
     const onVV = () => {
       if (!vv) return;
-      const up = window.innerHeight - vv.height > 140;
-      if (!up && !isField(document.activeElement)) setOpen(false);
+      if (vv.height > full) full = vv.height;
+      setOpen(kbUp());
     };
+    const onRot = () => { full = vv ? vv.height : window.innerHeight; setTimeout(() => { if (vv) full = Math.max(full, vv.height); setOpen(kbUp()); }, 400); };
     document.addEventListener('focusin', onIn);
     document.addEventListener('focusout', onOut);
     vv?.addEventListener('resize', onVV);
-    return () => { clearTimeout(t); document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); vv?.removeEventListener('resize', onVV); };
+    window.addEventListener('orientationchange', onRot);
+    return () => {
+      clearTimeout(t); clearTimeout(guard);
+      document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut);
+      vv?.removeEventListener('resize', onVV); window.removeEventListener('orientationchange', onRot);
+    };
   }, []);
   return open;
 }
