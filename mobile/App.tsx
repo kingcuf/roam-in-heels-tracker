@@ -51,6 +51,8 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const css = document.createElement('style');
   css.textContent = `html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
 input, textarea, select { font-size: 16px !important; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type=date]::-webkit-calendar-picker-indicator { opacity: 0.55; }
 input[type=date], input[type=time], input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit { font-family: Manrope_500Medium, system-ui, sans-serif !important; }`;
   document.head.appendChild(css);
 }

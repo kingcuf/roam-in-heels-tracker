@@ -175,24 +175,34 @@ export function DateField({ value, onChange, allowClear }: {
      browser's own date input is used here instead. Native never evaluates this
      branch, so <input> stays out of the native tree. */
   if (Platform.OS === 'web') {
+    /* One box, like every other field: the clear × sits inside it on the
+       right (it used to be a separate grey block that broke the two-column
+       rows on iPhone). appearance:none + a fixed height stop iOS Safari from
+       drawing its own taller, centred date control, and an empty box says
+       what it is for, since iOS shows no dd/mm/yyyy hint. */
+    const clear = allowClear && !!value;
     return (
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ position: 'relative', justifyContent: 'center' }}>
         {React.createElement('input', {
           type: 'date',
           value: value || '',
           onChange: (e: any) => onChange(e.target.value || ''),
           style: {
-            flex: 1, width: '100%', boxSizing: 'border-box', minHeight: 43,
-            padding: '10px 11px', border: '1px solid ' + C.line, borderRadius: 10,
-            fontSize: 14, fontFamily: 'inherit', backgroundColor: '#fff',
-            color: value ? C.ink : '#C0BFC6', outline: 'none',
+            width: '100%', boxSizing: 'border-box', height: 44, minHeight: 44,
+            padding: clear ? '0 38px 0 11px' : '0 11px', border: '1px solid ' + C.line, borderRadius: 10,
+            fontSize: 16, fontFamily: 'inherit', backgroundColor: '#fff', textAlign: 'left',
+            color: value ? C.ink : 'transparent', outline: 'none',
+            WebkitAppearance: 'none', appearance: 'none', margin: 0, lineHeight: '42px',
           },
         } as any)}
-        {allowClear && !!value && (
-          <TouchableOpacity style={st.clearBtn} onPress={() => onChange('')}>
-            <Text style={{ color: C.muted, fontSize: 16 }}>×</Text>
+        {!value ? (
+          <Text pointerEvents="none" style={st.datePh}>Pick a date</Text>
+        ) : null}
+        {clear ? (
+          <TouchableOpacity style={st.clearIn} onPress={() => onChange('')} hitSlop={8} accessibilityLabel="Clear date">
+            <Text style={st.clearInX}>×</Text>
           </TouchableOpacity>
-        )}
+        ) : null}
       </View>
     );
   }
@@ -293,6 +303,9 @@ const st = StyleSheet.create({
     borderRadius: 10, fontSize: 14, backgroundColor: '#fff', color: C.ink, justifyContent: 'center',
   },
   multi: { minHeight: 96, paddingTop: 11, textAlignVertical: 'top' },
+  datePh: { position: 'absolute', left: 12, fontSize: 16, color: '#C0BFC6' },
+  clearIn: { position: 'absolute', right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: C.bone, alignItems: 'center', justifyContent: 'center' },
+  clearInX: { color: C.bark, fontSize: 15, lineHeight: 17, marginTop: -1 },
   clearBtn: {
     width: 42, borderWidth: 1, borderColor: C.line, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: C.bone,
