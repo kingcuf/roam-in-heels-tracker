@@ -117,41 +117,57 @@ ${booking ? `- Personalise with this booking (use only what is useful):\n${booki
 Our own guest templates, for tone and layout only — copy their warmth, NOT their language (their {placeholders} are not data):
 ${examples || '(none yet)'}`;
 
-  const model0 = env.GEMINI_MODEL || MODEL_DEFAULT;
+  /* Free first: the Gemini FREE tier, through a key from a Google project
+     with no billing (GEMINI_FREE_API_KEY). No charge — but on that tier
+     Google may use what is sent to improve its products (the owner chose
+     this on 02-Dec-2026). Its rate limits are tight; when it says "busy" or
+     "limit", or the key is not set, the paid key is used and metered. */
+  const model = env.GEMINI_MODEL || MODEL_DEFAULT;
+  const freeKey = env.GEMINI_FREE_API_KEY || '';
   /* Bump PROMPT_V whenever the instructions change, so old cached rewrites are not served. */
   const key = 'msg' + PROMPT_V + '|' + lang + '|' + row + '|' + text;
-  const kbuf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(model0 + '§' + key + '§' + booking));
+  const kbuf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(model + '§' + key + '§' + booking));
   const cacheKey = [...new Uint8Array(kbuf)].map((x) => x.toString(16).padStart(2, '0')).join('');
   const hit = await cachedReport(env, cacheKey);
   const label = '[host message] ' + text.replace(/\s+/g, ' ').slice(0, 60);
   if (hit) {
-    await recordUsage(env, { user: me.username, model: model0, question: label, ok: 1, cached: 1, key: cacheKey });
+    await recordUsage(env, { user: me.username, model, question: label, ok: 1, cached: 1, key: cacheKey });
     return { ok: true, ...hit, cached: true, ms: Date.now() - t0 };
   }
-  await checkBudget(env);
-
   const req = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: 'Host’s message:\n"""\n' + text + '\n"""\n\nWrite the guest message in ' + LANG[lang] + '.' }] }],
     generationConfig: { maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
   };
-  let model = model0, resp;
-  const deadline = t0 + 40000;
-  try { resp = await geminiOnce(env, model, req, deadline); }
-  catch (e) {
-    const fb = env.GEMINI_FALLBACK || FALLBACK_DEFAULT;
-    if (!(e instanceof Busy) || model === fb) throw e;
-    model = fb;
-    resp = await geminiOnce(env, model, req, deadline);
+  const deadline = t0 + 45000;
+
+  let resp = null, engine = 'free', used = model;
+  if (freeKey) {
+    try { resp = await geminiOnce(env, model, req, t0 + 20000, freeKey); }
+    catch (e) { console.log(JSON.stringify({ t: 'rewrite-free', err: String(e?.message || e).slice(0, 160) })); resp = null; }
+  }
+  if (!resp) {
+    /* Paid key: metered against the credit budget like every other AI call. */
+    engine = 'paid';
+    await checkBudget(env);
+    try { resp = await geminiOnce(env, model, req, deadline); }
+    catch (e) {
+      const fb = env.GEMINI_FALLBACK || FALLBACK_DEFAULT;
+      if (!(e instanceof Busy) || model === fb) throw e;
+      used = fb;
+      resp = await geminiOnce(env, fb, req, deadline);
+    }
   }
   const um = resp.usageMetadata || {};
   const cachedTok = um.cachedContentTokenCount || 0;
   const usage = { in: Math.max(0, (um.promptTokenCount || 0) - cachedTok), cached: cachedTok, out: (um.candidatesTokenCount || 0) + (um.thoughtsTokenCount || 0) };
+  const cost = engine === 'free' ? 0 : costUsd(used, usage);
+  const tag = engine === 'free' ? used + ' (free tier)' : used;
   const raw = (resp.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   let j;
   try { j = JSON.parse(raw); } catch { j = null; }
   if (!j || !String(j.message || '').trim()) {
-    await recordUsage(env, { user: me.username, model, question: label, ok: 0, in: usage.in, cachedTok: usage.cached, out: usage.out, cost: costUsd(model, usage) });
+    await recordUsage(env, { user: me.username, model: tag, question: label, ok: 0, in: usage.in, cachedTok: usage.cached, out: usage.out, cost });
     throw new Error('The AI could not rewrite this message. Try again.');
   }
   const message = String(j.message).trim().slice(0, 4000);
@@ -160,9 +176,9 @@ ${examples || '(none yet)'}`;
     notCarried: missingFrom(text, message),
     removed: (Array.isArray(j.removed) ? j.removed : []).slice(0, 6).map((x) => String(x).slice(0, 120)),
     missing: (Array.isArray(j.missing) ? j.missing : []).slice(0, 6).map((x) => String(x).slice(0, 200)),
-    lang,
+    lang, engine,
   };
-  const u = await recordUsage(env, { user: me.username, model, question: label, ok: 1, in: usage.in, cachedTok: usage.cached, out: usage.out, cost: costUsd(model, usage), key: cacheKey, report: out });
+  const u = await recordUsage(env, { user: me.username, model: tag, question: label, ok: 1, in: usage.in, cachedTok: usage.cached, out: usage.out, cost, key: cacheKey, report: out });
   return { ok: true, ...out, ms: Date.now() - t0, usage: { budget: u.budget, spentInr: u.spentInr, pct: u.pct } };
 }
 

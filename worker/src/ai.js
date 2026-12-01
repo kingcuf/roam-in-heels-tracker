@@ -370,7 +370,7 @@ export class Busy extends Error {}
 /* Whole question must finish inside the app's 60 s wait. */
 const DEADLINE_MS = 50000;
 
-export async function geminiOnce(env, model, body, deadline) {
+export async function geminiOnce(env, model, body, deadline, apiKey) {
   for (let attempt = 0; ; attempt++) {
     const left = deadline - Date.now();
     if (left < 3000) throw new Error('The AI took too long. Try a simpler question.');
@@ -380,7 +380,7 @@ export async function geminiOnce(env, model, body, deadline) {
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey || env.GEMINI_API_KEY },
         body: JSON.stringify(body),
         signal: ctl.signal,
       });

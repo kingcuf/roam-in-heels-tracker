@@ -417,7 +417,7 @@ export function UnitFactsEditor({ property }: { property: string }) {
    (the server keeps every code, password, link and number, and lists any it
    could not find in the rewrite). The result is editable before it is sent.
    The last paste and result are kept per booking in this browser. */
-type Rewrite = { message: string; notCarried: string[]; removed: string[]; missing: string[]; lang: string };
+type Rewrite = { message: string; notCarried: string[]; removed: string[]; missing: string[]; lang: string; engine?: string; cached?: boolean };
 const RW_LANGS: { key: 'en' | 'hinglish' | 'hi'; label: string }[] = [
   { key: 'en', label: 'English' }, { key: 'hinglish', label: 'Hinglish' }, { key: 'hi', label: 'हिंदी' },
 ];
@@ -505,6 +505,7 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
                 onContentSizeChange={(e) => setOutH(Math.ceil(e.nativeEvent.contentSize.height) + 26)}
                 style={[st.bubble, st.bubbleEdit, { minHeight: 220, height: Math.max(220, outH) }]} />
               {res.removed.length ? <Text style={st.linkNote}>{'Left out: ' + res.removed.join(' · ')}</Text> : null}
+              <Text style={st.linkNote}>{res.cached ? 'Same as before — no charge' : res.engine === 'free' ? 'Rewritten on the free tier — no charge' : 'Rewritten on the paid key (~₹0.1, counted in AI credit)'}</Text>
               {row ? (
                 <TouchableOpacity style={[st.wa, !guestPhone && st.waOff]} onPress={wa} activeOpacity={0.85}>
                   <Text style={[st.waTxt, !guestPhone && { color: C.muted }]}>WhatsApp guest</Text>
