@@ -33,12 +33,6 @@ export const RIGHTS = [
   { key: 'inventory.update', group: 'Inventory',  label: 'Update' },
   { key: 'inventory.delete', group: 'Inventory',  label: 'Delete' },
   { key: 'reports.view',     group: 'Reports',    label: 'View' },
-  /* The book itself. `logs` carries every booking, guest phone number and
-     figure in one payload, so reading it is a right rather than something any
-     signed-in user may do — that is what keeps a Caretaker out of the money. */
-  { key: 'logs.read',        group: 'Records',    label: 'Read bookings, expenses & guests' },
-  { key: 'inventory.view',   group: 'Inventory',  label: 'View' },
-  { key: 'ids.view',         group: 'Guest IDs',  label: 'Open guest ID documents' },
   { key: 'metric.money',     group: 'Report metrics', label: 'Money totals — revenue, expense, net P&L, monthly P&L' },
   { key: 'metric.cash',      group: 'Report metrics', label: 'Cash & savings — bank balance, pending, invested, payback' },
   { key: 'metric.bookings',  group: 'Report metrics', label: 'Bookings & channels — counts, channels, types, repeat, recent' },
@@ -46,35 +40,13 @@ export const RIGHTS = [
   { key: 'calendar.view',    group: 'Calendar',   label: 'View' },
   { key: 'action.view',      group: 'Action',     label: 'View' },
   { key: 'action.manage',    group: 'Action',     label: 'Manage (tasks, payouts, reviews)' },
-  { key: 'inspection.view',   group: 'Inspections', label: 'See rounds & photos' },
-  { key: 'inspection.upload', group: 'Inspections', label: 'Shoot & submit a round' },
-  { key: 'inspection.review', group: 'Inspections', label: 'Score, approve or send back' },
-  { key: 'inspection.manage', group: 'Inspections', label: 'Edit the photo checklist & open rounds' },
   { key: 'tickets.approve',  group: 'Approvals',  label: 'Approve / reject change requests' },
   { key: 'users.manage',     group: 'Users',      label: 'Create users & edit role rights' },
 ];
 const RIGHT_KEYS = new Set(RIGHTS.map((r) => r.key));
-/* Caretaker and Host were added with the inspections feature (migration
-   0017). Neither holds logs.read or ids.view, so neither can reach the book or
-   a guest's identity document; a Caretaker shoots the flat, a Host watches
-   their own. */
-export const ROLES = ['Admin', 'Manager', 'Viewer', 'Caretaker', 'Host'];
+export const ROLES = ['Admin', 'Manager', 'Viewer'];
 /* Rights a single user may have overridden on top of their role. */
 export const METRIC_KEYS = ['metric.money', 'metric.cash', 'metric.bookings', 'metric.expenses'];
-
-/* Which units a user may see: a JSON array of property NAMES, or [] for all.
-   Stored on the user, not the role, because two caretakers on the same role
-   clean different buildings. */
-function parseScope(raw) {
-  let a = [];
-  try { a = JSON.parse(raw || '[]') || []; } catch {}
-  if (!Array.isArray(a)) return [];
-  return [...new Set(a.map((v) => String(v || '').trim()).filter(Boolean))].slice(0, 200);
-}
-function normaliseScope(v) {
-  const list = Array.isArray(v) ? v : (typeof v === 'string' ? parseScope(v) : []);
-  return parseScope(JSON.stringify(list));
-}
 
 function parseOverride(raw) {
   let o = {};
@@ -89,20 +61,6 @@ function parseOverride(raw) {
    to even ask. */
 export const ACTION_RIGHTS = {
   dashboard: 'reports.view',
-  /* `logs` is the whole book in one payload; `invData` the stock and its
-     prices; the three ID actions say which guest documents exist. All four
-     were open to any signed-in user until roles existed that must not see
-     them — migration 0017 grants the right to every role that could before. */
-  logs: 'logs.read',
-  invData: 'inventory.view',
-  idStatus: 'ids.view', idDocs: 'ids.view', listAttachments: 'ids.view',
-  /* Inspections — the housekeeping round before a stay (src/inspections.js). */
-  inspections: 'inspection.view', inspection: 'inspection.view', inspectionSetup: 'inspection.view',
-  openInspection: 'inspection.upload', uploadInspectionPhoto: 'inspection.upload',
-  deleteInspectionPhoto: 'inspection.upload', submitInspection: 'inspection.upload',
-  reviewInspection: 'inspection.review', scoreInspectionPhoto: 'inspection.review',
-  saveInspectionArea: 'inspection.manage', removeInspectionArea: 'inspection.manage',
-  deleteInspection: 'inspection.manage', inspectionAiTarget: 'inspection.review',
   /* Reading needs the Report; setting is further limited to Admins in setTarget(). */
   targets: 'reports.view', setTarget: 'reports.view',
   /* The AI analyst reads the same data as the Report; each figure is further
@@ -131,14 +89,11 @@ export const ACTION_RIGHTS = {
   users: 'users.manage', addUser: 'users.manage', updateUser: 'users.manage', setRoleRights: 'users.manage',
   mirrorNow: 'users.manage', sweepIds: 'users.manage',
 };
-/* Read-only or self-service actions any signed-in user may call. `logs` used to
-   be here, on the grounds that the Action and Calendar tabs are derived
-   entirely from it and could not be narrowed without blanking one of them.
-   That held while every user was an owner or a manager; with Caretaker and
-   Host it does not, so `logs` is now behind `logs.read` (granted to every role
-   that already had it) and those two tabs simply are not part of their job. */
+/* Read-only or self-service actions any signed-in user may call. The Action and
+   Calendar tabs are derived entirely from `logs`, so it cannot be narrowed to a
+   single right without blanking one of them. */
 export const OPEN_ACTIONS = new Set([
-  'login', 'properties', 'getAttachment',
+  'login', 'properties', 'logs', 'invData', 'idStatus', 'idDocs', 'listAttachments', 'getAttachment',
   'tickets', 'withdrawTicket', 'changePin', 'uploadAvatar', 'deleteAvatar', 'getAvatar',
   'addChecklistItem', 'removeChecklistItem',
   /* Admin-only, checked in the handlers (as property checklist steps are). */
@@ -181,18 +136,11 @@ async function readRights(env, role) {
 }
 
 function principal(u, rights) {
-  /* An Admin is never scoped: the one account that can fix a bad scope must be
-     able to see what it is fixing. */
-  const scope = u.role === 'Admin' ? [] : parseScope(u.property_scope);
-  const set = new Set(scope);
   return {
     id: u.id, username: u.username, role: u.role,
     managerId: u.manager_id === undefined ? null : u.manager_id,
     rights, isAdmin: u.role === 'Admin',
     can: (k) => rights.has(k),
-    /* [] means every unit — the state every user who predates scoping is in. */
-    scope,
-    inScope: (property) => !scope.length || set.has(String(property || '')),
   };
 }
 
@@ -202,10 +150,10 @@ export async function authenticate(env, username, pin) {
   const name = String(username || '').trim();
   if (!name || name.toLowerCase() === 'owner') {
     if (!env.PIN || !sameString(pin, env.PIN)) return null;
-    return principal({ id: 0, username: 'owner', role: 'Admin', manager_id: null, property_scope: '[]' }, await readRights(env, 'Admin'));
+    return principal({ id: 0, username: 'owner', role: 'Admin', manager_id: null }, await readRights(env, 'Admin'));
   }
   const u = await env.DB.prepare(
-    'SELECT id, username, pin_salt, pin_hash, role, manager_id, rights_override, property_scope FROM users WHERE username = ? AND active = 1'
+    'SELECT id, username, pin_salt, pin_hash, role, manager_id, rights_override FROM users WHERE username = ? AND active = 1'
   ).bind(name).first();
   if (!u) return null;
   if (!sameString(await hashPin(u.pin_salt, String(pin || '')), u.pin_hash)) return null;
@@ -228,7 +176,7 @@ export async function whoAmI(env, me) {
   }
   return {
     ok: true,
-    user: { id: me.id, username: me.username, role: me.role, managerId: me.managerId, managerName, scope: me.scope },
+    user: { id: me.id, username: me.username, role: me.role, managerId: me.managerId, managerName },
     rights: [...me.rights],
     /* Admins apply changes directly; everyone else raises a ticket. */
     needsApproval: !me.isAdmin,
@@ -256,27 +204,13 @@ async function checkManager(env, managerId, selfId) {
 
 function parseManager(role, v) {
   if (role === 'Admin') return null;                  // Admin changes apply directly
-  if (v === '' || v === null || v === undefined) deny(`Manager is required for ${role} users`);
+  if (v === '' || v === null || v === undefined) deny('Manager is required for Manager and Viewer users');
   return Number(v);
-}
-
-/* A scope may only name units that exist, so a typo does not silently hide
-   every round from the caretaker who was meant to see one. */
-async function checkScope(env, role, v) {
-  if (v === undefined) return [];
-  const list = normaliseScope(v);
-  if (!list.length) return [];
-  if (role === 'Admin') deny('An Admin is never limited to certain units');
-  const { results } = await env.DB.prepare('SELECT name FROM properties').all();
-  const known = new Set((results || []).map((r) => r.name));
-  const bad = list.filter((n) => !known.has(n));
-  if (bad.length) deny('Unknown unit: ' + bad.join(', '));
-  return list;
 }
 
 export async function listUsers(env) {
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.username, u.role, u.manager_id, u.active, u.created_at, u.created_by, u.rights_override, u.property_scope, m.username AS manager_name
+    `SELECT u.id, u.username, u.role, u.manager_id, u.active, u.created_at, u.created_by, u.rights_override, m.username AS manager_name
        FROM users u LEFT JOIN users m ON m.id = u.manager_id
       ORDER BY u.active DESC, u.username COLLATE NOCASE`
   ).all();
@@ -291,7 +225,6 @@ export async function listUsers(env) {
       managerName: u.manager_id === 0 ? 'Any admin' : (u.manager_name || ''),
       active: !!u.active, createdAt: u.created_at, createdBy: u.created_by,
       metricOverride: parseOverride(u.rights_override),
-      propertyScope: parseScope(u.property_scope),
     })),
     roles, catalog: RIGHTS,
   };
@@ -304,17 +237,16 @@ export async function addUser(env, me, d) {
   const pin = String(d.pin || '');
   if (!PIN_RE.test(pin)) deny('PIN must be 4–8 digits');
   const role = String(d.role || '');
-  if (!ROLES.includes(role)) deny('Role must be one of: ' + ROLES.join(', '));
+  if (!ROLES.includes(role)) deny('Role must be Admin, Manager or Viewer');
   const managerId = parseManager(role, d.managerId);
   if (managerId !== null) await checkManager(env, managerId, null);
-  const scope = await checkScope(env, role, d.propertyScope);
   const dupe = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
   if (dupe) deny(`Username "${username}" is already taken`);
   const salt = newSalt();
   await env.DB.prepare(
-    `INSERT INTO users (username, pin_salt, pin_hash, role, manager_id, active, created_at, created_by, property_scope)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`
-  ).bind(username, salt, await hashPin(salt, pin), role, managerId, nowISO(), me.username, JSON.stringify(scope)).run();
+    `INSERT INTO users (username, pin_salt, pin_hash, role, manager_id, active, created_at, created_by)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+  ).bind(username, salt, await hashPin(salt, pin), role, managerId, nowISO(), me.username).run();
   return { ok: true, message: `User "${username}" created as ${role}` };
 }
 
@@ -322,7 +254,7 @@ export async function updateUser(env, me, row, d) {
   const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row).first();
   if (!u) deny('User not found');
   const role = d.role === undefined ? u.role : String(d.role);
-  if (!ROLES.includes(role)) deny('Role must be one of: ' + ROLES.join(', '));
+  if (!ROLES.includes(role)) deny('Role must be Admin, Manager or Viewer');
   const active = d.active === undefined ? !!u.active : !!(d.active === true || d.active === 1 || d.active === '1');
   /* Stops an admin demoting or deactivating the account they are signed in
      with, which would lock them out of this screen mid-edit. */
@@ -340,8 +272,6 @@ export async function updateUser(env, me, row, d) {
     pinBind = [salt, await hashPin(salt, String(d.pin))];
   }
   /* metricOverride: { key: true|false|null }, null clearing back to the role. */
-  /* undefined leaves the scope alone; [] clears it back to "every unit". */
-  const scope = d.propertyScope === undefined ? parseScope(u.property_scope) : await checkScope(env, role, d.propertyScope);
   let override = parseOverride(u.rights_override);
   if (d.metricOverride && typeof d.metricOverride === 'object') {
     for (const k of METRIC_KEYS) {
@@ -350,8 +280,8 @@ export async function updateUser(env, me, row, d) {
       if (v === null) delete override[k]; else override[k] = !!v;
     }
   }
-  await env.DB.prepare(`UPDATE users SET role = ?, manager_id = ?, active = ?, rights_override = ?, property_scope = ?${pinSql} WHERE id = ?`)
-    .bind(role, managerId, active ? 1 : 0, JSON.stringify(override), JSON.stringify(role === 'Admin' ? [] : scope), ...pinBind, row).run();
+  await env.DB.prepare(`UPDATE users SET role = ?, manager_id = ?, active = ?, rights_override = ?${pinSql} WHERE id = ?`)
+    .bind(role, managerId, active ? 1 : 0, JSON.stringify(override), ...pinBind, row).run();
 
   /* Requests already waiting follow the user to their new manager, otherwise
      they would sit with someone who no longer sees them. */
