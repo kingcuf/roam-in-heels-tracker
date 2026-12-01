@@ -11,7 +11,7 @@
 import { geminiOnce, Busy, MODEL_DEFAULT, FALLBACK_DEFAULT } from './ai.js';
 import { checkBudget, recordUsage, costUsd, cachedReport } from './aibudget.js';
 
-const PROMPT_V = 4;
+const PROMPT_V = 6;
 
 const LANG = {
   en: 'English',
@@ -21,6 +21,9 @@ const LANG = {
 
 /* Details a guest cannot do without. Normalised so "98765 43210" and
    "9876543210" match. */
+const PHONE_RE = /\+?\d[\d\s-]{8,}\d/g;
+const tenDigits = (p) => String(p).replace(/\D/g, '').slice(-10);
+function phonesIn(text) { return [...new Set((String(text).match(PHONE_RE) || []).map(tenDigits).filter((d) => d.length === 10))]; }
 function criticalTokens(full) {
   /* Lines about money or the host's own paperwork are meant to be dropped,
      so their numbers are not "details the guest needs". */
@@ -31,7 +34,10 @@ function criticalTokens(full) {
   urls.forEach((u) => add(u.replace(/[.,;!]+$/, ''), u.replace(/[.,;!]+$/, '').toLowerCase()));
   let rest = text;
   urls.forEach((u) => { rest = rest.split(u).join(' '); });
-  (rest.match(/\+?\d[\d\s-]{8,}\d/g) || []).forEach((p) => add(p, 'tel:' + p.replace(/\D/g, '').slice(-10)));
+  /* Phone numbers are NOT carried over — guests get our contact only (see
+     phonesIn / the leak check). They are removed here so their digits are
+     not mistaken for codes. */
+  (rest.match(PHONE_RE) || []).forEach((p) => { rest = rest.split(p).join(' '); });
   (rest.match(/\b(?=[A-Za-z0-9@#_.\-]*\d)(?=[A-Za-z0-9@#_.\-]*[A-Za-z])[A-Za-z0-9@#_.\-]{4,}\b/g) || []).forEach((t) => add(t));
   /* Times are reworded freely (10am → 10:00 AM), so they are not checked. */
   rest = rest.replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/gi, ' ');
@@ -79,7 +85,7 @@ export async function rewriteHostMessage(env, me, d, deps) {
   const t0 = Date.now();
 
   const [b, tpl] = await Promise.all([
-    row ? env.DB.prepare(`SELECT lead_guest, checkin_date, checkout_date, checkin_time, checkout_time, guests, booking_type, referrer
+    row ? env.DB.prepare(`SELECT lead_guest, checkin_date, checkout_date, checkin_time, checkout_time, guests, booking_type, referrer, property
                             FROM bookings WHERE id = ?`).bind(row).first() : null,
     env.DB.prepare(`SELECT title, body FROM message_templates WHERE removed_at = '' AND audience = 'guest' ORDER BY sort, id LIMIT 4`).all(),
   ]);
@@ -97,6 +103,16 @@ export async function rewriteHostMessage(env, me, d, deps) {
     b.guests && `Guests: ${b.guests}`,
   ].filter(Boolean).join('\n') : '';
   const examples = (tpl.results || []).map((t) => `--- ${t.title} ---\n${t.body}`).join('\n\n');
+  /* Our contact for the guest: the property manager of the unit the booking
+     was taken for (Add → Property → Guest info); with no booking, the first
+     unit that has one. Never the host's people. */
+  const { results: facts } = await env.DB.prepare(
+    `SELECT property, key, value FROM property_facts WHERE key IN ('manager_name', 'manager_phone') AND value <> ''`).all();
+  const byProp = {};
+  for (const f of facts || []) (byProp[f.property] = byProp[f.property] || {})[f.key] = String(f.value).trim();
+  const pick = (b && b.property && byProp[b.property] && byProp[b.property].manager_phone) ? byProp[b.property]
+    : Object.values(byProp).find((x) => x.manager_phone) || {};
+  const ours = { name: pick.manager_name || '', phone: pick.manager_phone || '' };
 
   const system = `LANGUAGE: write the guest message entirely in ${LANG[lang]}.
 
@@ -107,9 +123,9 @@ The user pastes a message that ANOTHER HOST sent us about their unit (our guest 
 Rules:
 - Keep EVERY practical detail exactly as written: address, flat/tower/floor, landmarks, directions, map links, Wi-Fi name and password, lockbox/door/gate codes, key pickup, parking, check-in/out times, house rules, emergency or caretaker contact numbers. Copy codes, passwords, numbers and links character for character. Never invent, correct or "fix" a detail.
 - Remove anything that shows it is another host's property or business: their brand or company name, their own sign-off, their booking references, payment, commission or rates talk, and anything addressed to us rather than to the guest. Do not mention another host, a partner or a resale.
-- If a contact number in the host text is for the on-site caretaker or for the guest to call on arrival, keep it as the property contact.
+- CONTACT: the guest must only ever contact Roam in Heels. Remove EVERY phone number and contact name from the host's text (host, caretaker, guard, manager, owner) — do not mention them. ${ours.phone ? `End the details with one line, in the message's language, telling the guest to call or WhatsApp ${ours.name ? ours.name + ' (Roam in Heels)' : 'Roam in Heels'} on ${ours.phone} for anything during the stay — that exact name and number.` : 'For help, tell the guest to reply on this WhatsApp chat — do not give any phone number.'} If the host says to collect keys from a guard or caretaker, keep that instruction (e.g. "collect the key from the guard at Gate 3") but without their name or number.
 - Voice: warm, short and clear like our own templates below — "Hi <name>!", a line or two, then the details. Use a few emoji the way the examples do (📍 address, 📶 Wi-Fi, 🔑 entry, 🚗 parking). Put each detail on its own line, label first ("Wi-Fi: …", "Password: …"). WhatsApp formatting only (*bold* sparingly), no markdown headings.
-- Order: greeting → address & how to reach → how to get in → Wi-Fi → house rules → contact → warm close signed "Team Roam in Heels".
+- Order: greeting → address & how to reach → how to get in → Wi-Fi → house rules → our contact → warm close signed "Team Roam in Heels".
 - If the host's check-in or check-out time differs from the booking's, use the HOST's time (it is their unit's rule) and add a line to "missing" such as "Host says check-in 1 PM; booking says 2 PM — confirm with the guest".
 - Write in ${LANG[lang]}.
 ${booking ? `- Personalise with this booking (use only what is useful):\n${booking}` : '- No booking is linked: greet with "Hi there" and do not invent a name or dates.'}
@@ -171,8 +187,22 @@ ${examples || '(none yet)'}`;
     throw new Error('The AI could not rewrite this message. Try again.');
   }
   const message = String(j.message).trim().slice(0, 4000);
+  /* Contact rule, checked rather than trusted: no host number may survive,
+     and ours should be there. */
+  const outPhones = phonesIn(message);
+  const ourTen = ours.phone ? tenDigits(ours.phone) : '';
+  const leaked = phonesIn(text).filter((p) => p !== ourTen && outPhones.includes(p));
+  const strange = outPhones.filter((p) => p !== ourTen && !phonesIn(text).includes(p));
+  const contactNotes = [
+    ...leaked.map((p) => 'A host phone number is still in the message (' + p + ') — remove it before sending'),
+    ...strange.map((p) => 'An unknown phone number appeared (' + p + ') — check it'),
+    ...(ourTen && !outPhones.includes(ourTen) ? ['Our contact (' + ours.phone + ') is not in the message — add it'] : []),
+    ...(!ourTen ? ['No Roam in Heels contact is set for this unit — add the property manager mobile under Add → Property → Guest info'] : []),
+  ];
   const out = {
     message,
+    contactNotes,
+    ourContact: ours.phone ? (ours.name ? ours.name + ' · ' : '') + ours.phone : '',
     notCarried: missingFrom(text, message),
     removed: (Array.isArray(j.removed) ? j.removed : []).slice(0, 6).map((x) => String(x).slice(0, 120)),
     missing: (Array.isArray(j.missing) ? j.missing : []).slice(0, 6).map((x) => String(x).slice(0, 200)),
@@ -182,4 +212,4 @@ ${examples || '(none yet)'}`;
   return { ok: true, ...out, ms: Date.now() - t0, usage: { budget: u.budget, spentInr: u.spentInr, pct: u.pct } };
 }
 
-export const _msgInternals = { criticalTokens, missingFrom };
+export const _msgInternals = { criticalTokens, missingFrom, phonesIn };

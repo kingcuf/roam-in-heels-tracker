@@ -417,7 +417,7 @@ export function UnitFactsEditor({ property }: { property: string }) {
    (the server keeps every code, password, link and number, and lists any it
    could not find in the rewrite). The result is editable before it is sent.
    The last paste and result are kept per booking in this browser. */
-type Rewrite = { message: string; notCarried: string[]; removed: string[]; missing: string[]; lang: string; engine?: string; cached?: boolean };
+type Rewrite = { message: string; notCarried: string[]; removed: string[]; missing: string[]; lang: string; engine?: string; cached?: boolean; contactNotes?: string[]; ourContact?: string };
 const RW_LANGS: { key: 'en' | 'hinglish' | 'hi'; label: string }[] = [
   { key: 'en', label: 'English' }, { key: 'hinglish', label: 'Hinglish' }, { key: 'hi', label: 'हिंदी' },
 ];
@@ -502,6 +502,14 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
               ) : (
                 <View style={st.rwOk}><Text style={st.rwOkT}>✓ Every code, password, link and number from the host is in the message</Text></View>
               )}
+              {(res.contactNotes || []).length ? (
+                <View style={st.warn}>
+                  <Text style={st.warnT}>Contact details</Text>
+                  {(res.contactNotes || []).map((m, i) => <Text key={i} style={st.warnS}>{'• ' + m}</Text>)}
+                </View>
+              ) : res.ourContact ? (
+                <View style={st.rwOk}><Text style={st.rwOkT}>{'✓ Guest contact is Roam in Heels only — ' + res.ourContact}</Text></View>
+              ) : null}
               {res.missing.length ? (
                 <View style={st.rwCheck}>
                   <Text style={st.rwCheckT}>Check</Text>
