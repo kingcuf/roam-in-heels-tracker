@@ -1831,8 +1831,9 @@ export function guestFactsFor(o: { r: number; cells: any[] }, messages: Messages
     facts.manager_name = ROAM_CONTACT.name;
     facts.manager_phone = ROAM_CONTACT.phone;
     const addr = facts.address || '';
-    const flat = (addr.match(/\b(?:flat|apt|apartment|unit)\s*(?:no\.?|number|#)?\s*([A-Za-z]?-?\d+[A-Za-z]?)/i) || [])[1] || '';
-    const hostUnit = u || ({ unit: flat || 'host flat', building: addr.split(',').slice(0, 3).join(',').trim() } as any);
+    /* "Flat 1704", "Flat no. 302", "Flat – 3530", "Apt #12B" */
+    const flat = (addr.match(/\b(?:flat|apt|apartment|unit)\s*(?:no\.?|number|#)?\s*[-–—:]?\s*([A-Za-z]?-?\d+[A-Za-z]?)/i) || [])[1] || '';
+    const hostUnit = u || ({ unit: flat, building: addr.split(',').slice(0, 3).join(',').trim() } as any);
     return { facts, hostUnit: hostUnit as HostUnit };
   }
   if (!u) return { facts: own, hostUnit: null as HostUnit | null };

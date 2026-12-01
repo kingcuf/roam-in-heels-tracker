@@ -86,7 +86,7 @@ export function BookingMessages({ row }: { row: number }) {
       {rewriter}
       {list.map((t) => (
         <MessageCard
-          key={t.id} t={t} row={row} values={values} facts={facts} prop={hostUnit ? 'host unit ' + hostUnit.unit : prop} hostUnit={!!hostUnit}
+          key={t.id} t={t} row={row} values={values} facts={facts} prop={hostUnit ? (hostUnit.unit ? 'flat ' + hostUnit.unit : 'flat') : prop} hostUnit={!!hostUnit}
           guestPhone={String(o.cells[13] ?? '').trim()}
           dueNow={t.stage === due && due !== 'any'}
           open={open === t.id} onToggle={() => setOpen(open === t.id ? null : t.id)}

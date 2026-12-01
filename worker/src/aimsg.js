@@ -11,7 +11,7 @@
 import { geminiOnce, Busy, MODEL_DEFAULT, FALLBACK_DEFAULT } from './ai.js';
 import { checkBudget, recordUsage, costUsd, cachedReport } from './aibudget.js';
 
-const PROMPT_V = 8;
+const PROMPT_V = 9;
 
 /* The number every guest message points to (owner, 02-Dec-2026). */
 const ROAM_CONTACT_PHONE = '+91 89203 72018';
@@ -87,16 +87,32 @@ const FACT_KEYS = [
 /* A fact the guest types or taps must be in the host's text verbatim, or it
    is dropped rather than trusted. */
 const VERBATIM = new Set(['map_link', 'wifi_name', 'wifi_password']);
-function cleanFacts(raw, text) {
+/* Placeholders a guest template may use that are filled from the booking
+   itself, not from the flat — never asked of the host's message. */
+const BOOKING_VARS = new Set(['guest_first_name', 'guest_name', 'guest_phone', 'co_guest', 'guests', 'checkin_date',
+  'checkout_date', 'nights', 'booking_id', 'unit', 'property', 'manager_name', 'manager_phone', 'host_name', 'host_phone']);
+/* Anything that is typed into a keypad or a Wi-Fi box must be copied, not
+   composed: such values are kept only if they are in the host text as-is. */
+const CODE_LIKE = /(code|pin|pass|pwd|otp|lock|key|wifi|ssid|gate|door|map|link|url)/i;
+function cleanFacts(raw, text, keys) {
   const f = {};
-  for (const [k] of FACT_KEYS) {
+  for (const k of keys) {
     let v = String((raw && raw[k]) || '').trim().slice(0, 600);
     if (!v) continue;
-    if (VERBATIM.has(k) && !text.includes(v)) continue;
+    if ((VERBATIM.has(k) || CODE_LIKE.test(k)) && !text.includes(v)) continue;
     v = v.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim();   // never a host's number
     if (v) f[k] = v;
   }
   return f;
+}
+
+function schemaFor(extra) {
+  const props = Object.fromEntries(FACT_KEYS.map(([k, d]) => [k, { type: 'STRING', description: d }]));
+  for (const [k, label] of extra) props[k] = { type: 'STRING', description: (label || k.replace(/_/g, ' ')) + ' — exactly as the host wrote it (empty string if not given)' };
+  const sch = JSON.parse(JSON.stringify(SCHEMA));
+  sch.properties.facts.properties = props;
+  sch.properties.facts.required = Object.keys(props);
+  return sch;
 }
 
 const SCHEMA = {
@@ -137,7 +153,7 @@ export async function rewriteHostMessage(env, me, d, deps) {
   const [b, tpl] = await Promise.all([
     row ? env.DB.prepare(`SELECT lead_guest, checkin_date, checkout_date, checkin_time, checkout_time, guests, booking_type, referrer, property
                             FROM bookings WHERE id = ?`).bind(row).first() : null,
-    env.DB.prepare(`SELECT title, body FROM message_templates WHERE removed_at = '' AND audience = 'guest' ORDER BY sort, id LIMIT 4`).all(),
+    env.DB.prepare(`SELECT title, body FROM message_templates WHERE removed_at = '' AND audience = 'guest' ORDER BY sort, id`).all(),
   ]);
   let first = b && b.lead_guest ? String(b.lead_guest).trim().split(/\s+/)[0] : '';
   if (/^(guest|na|n\/a|-|\d+)$/i.test(first)) first = '';
@@ -152,7 +168,20 @@ export async function rewriteHostMessage(env, me, d, deps) {
     b.checkout_date && `Check-out: ${day(b.checkout_date)}${b.checkout_time ? ' by ' + b.checkout_time : ''}`,
     b.guests && `Guests: ${b.guests}`,
   ].filter(Boolean).join('\n') : '';
-  const examples = (tpl.results || []).map((t) => `--- ${t.title} ---\n${t.body}`).join('\n\n');
+  const examples = (tpl.results || []).slice(0, 4).map((t) => `--- ${t.title} ---\n${t.body}`).join('\n\n');
+  /* Every {placeholder} our guest templates use that is about the flat (e.g. an
+     Admin's own {lockbox_code}) is asked of the host's message too, so those
+     messages fill for a resold booking. Labels come from the units' facts. */
+  const known = new Set(FACT_KEYS.map(([k]) => k));
+  const inTemplates = new Set();
+  for (const t of tpl.results || []) for (const m of String(t.body || '').matchAll(/\{([a-z][a-z0-9_]*)\}/g)) inTemplates.add(m[1]);
+  const extraKeys = [...inTemplates].filter((k) => !known.has(k) && !BOOKING_VARS.has(k)).slice(0, 15);
+  const { results: lbl } = extraKeys.length
+    ? await env.DB.prepare(`SELECT key, MAX(label) label FROM property_facts WHERE key IN (${extraKeys.map(() => '?').join(',')}) GROUP BY key`).bind(...extraKeys).all()
+    : { results: [] };
+  const labelOf = Object.fromEntries((lbl || []).map((r) => [r.key, r.label]));
+  const extra = extraKeys.map((k) => [k, labelOf[k] || '']);
+  const factKeys = [...known, ...extraKeys];
   /* Our contact for the guest: the Roam in Heels number, always — never the
      host's people, and not a unit's manager either (owner's call, 02-Dec-2026).
      Override with the ROAM_CONTACT_PHONE / ROAM_CONTACT_NAME vars. */
@@ -198,7 +227,7 @@ ${examples || '(none yet)'}`;
   const req = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: 'Host’s message:\n"""\n' + text + '\n"""\n\nWrite the guest message in ' + LANG[lang] + '.' }] }],
-    generationConfig: { maxOutputTokens: 2500, responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
+    generationConfig: { maxOutputTokens: 2500, responseMimeType: 'application/json', responseSchema: schemaFor(extra), thinkingConfig: { thinkingLevel: 'low' } },
   };
   const deadline = t0 + 45000;
 
@@ -248,7 +277,7 @@ ${examples || '(none yet)'}`;
     contactNotes,
     ourContact: ours.name + ' · ' + ours.phone,
     notCarried: missingFrom(text, message),
-    facts: cleanFacts(j.facts, text),
+    facts: cleanFacts(j.facts, text, factKeys),
     removed: (Array.isArray(j.removed) ? j.removed : []).slice(0, 6).map((x) => String(x).slice(0, 120)),
     missing: (Array.isArray(j.missing) ? j.missing : []).slice(0, 6).map((x) => String(x).slice(0, 200)),
     lang, engine,
