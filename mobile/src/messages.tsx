@@ -421,6 +421,14 @@ type Rewrite = { message: string; notCarried: string[]; removed: string[]; missi
 const RW_LANGS: { key: 'en' | 'hinglish' | 'hi'; label: string }[] = [
   { key: 'en', label: 'English' }, { key: 'hinglish', label: 'Hinglish' }, { key: 'hi', label: 'हिंदी' },
 ];
+/* Height for a box of `w` px showing `t` at 14px/20px lines (bubbleEdit):
+   each line wraps at about w/7.4 characters; emoji-heavy lines run a little
+   wider, so the estimate errs tall. */
+function textHeight(t: string, w: number) {
+  const per = Math.max(18, Math.floor((w - 26) / 7.4));
+  const lines = String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0);
+  return Math.max(220, Math.min(2400, lines * 20 + 34));
+}
 const rwKey = (row: number) => 'spira_hostmsg_v1:' + (row || 'lib');
 export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }: { row?: number; guestPhone?: string; guestName?: string }) {
   const s = useStore();
@@ -431,7 +439,7 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
   const [res, setRes] = useState<Rewrite | null>(saved?.res || null);
   const [out, setOut] = useState<string>(saved?.out || '');
   const [busy, setBusy] = useState(false);
-  const [outH, setOutH] = useState(0);
+  const [boxW, setBoxW] = useState(320);
   const [open, setOpen] = useState<boolean>(!!saved?.res || !row);
   useEffect(() => { try { globalThis.localStorage?.setItem(rwKey(row), JSON.stringify({ src, lang, res, out })); } catch {} }, [src, lang, res, out]);
 
@@ -500,10 +508,14 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
                   {res.missing.map((m, i) => <Text key={i} style={st.rwCheckS}>{'• ' + m}</Text>)}
                 </View>
               ) : null}
-              {/* Grows with the message so the whole thing can be read before sending. */}
-              <TextInput value={out} onChangeText={setOut} multiline textAlignVertical="top"
-                onContentSizeChange={(e) => setOutH(Math.ceil(e.nativeEvent.contentSize.height) + 26)}
-                style={[st.bubble, st.bubbleEdit, { minHeight: 220, height: Math.max(220, outH) }]} />
+              {/* Tall enough for the whole message. The height is worked out from
+                  the text and the box's width — measuring the box after it
+                  draws (onContentSizeChange) fed back into itself on the web and
+                  blanked the page with an endless re-render. */}
+              <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (Math.abs(w - boxW) > 4) setBoxW(w); }}>
+                <TextInput value={out} onChangeText={setOut} multiline textAlignVertical="top"
+                  style={[st.bubble, st.bubbleEdit, { minHeight: 220, height: textHeight(out, boxW) }]} />
+              </View>
               {res.removed.length ? <Text style={st.linkNote}>{'Left out: ' + res.removed.join(' · ')}</Text> : null}
               <Text style={st.linkNote}>{res.cached ? 'Same as before — no charge' : res.engine === 'free' ? 'Rewritten on the free tier — no charge' : 'Rewritten on the paid key (~₹0.1, counted in AI credit)'}</Text>
               {row ? (
