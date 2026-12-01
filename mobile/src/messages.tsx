@@ -7,7 +7,7 @@ import { api } from './api';
 import { Btn, Shimmer, useToast } from './ui';
 import {
   CHECKLIST_PRESETS, FACT_KEY_RE, MESSAGE_STAGES, MessageImage, MessageTemplate, UNIT_FACTS, factKeyOf, factsOf,
-  guestFactsFor, messageValues, messagesFor, renderMessage, stayPropOf, varLabel, waLink,
+  guestFactsFor, messageValues, messagesFor, renderMessage, stayPropOf, varLabel, waLink, ROAM_CONTACT, BookingFacts,
 } from './logic';
 
 /* ── Messages ───────────────────────────────────────────────────────────────
@@ -41,10 +41,28 @@ export function BookingMessages({ row }: { row: number }) {
   const prop = stayPropOf(o.cells);
   /* Resold: the guest stays in a host's unit, and the host's own message is
      where its details come from. */
-  const rewriter = o.cells[3] === 'Resold'
-    ? <HostMessageRewriter row={row} guestPhone={String(o.cells[13] ?? '').trim()} guestName={String(o.cells[2] ?? '').trim().split(/\s+/)[0]} />
+  const resold = o.cells[3] === 'Resold';
+  const bf = data.bookingFacts?.[String(row)];
+  const rewriter = resold
+    ? <HostMessageRewriter row={row} saved={bf} guestPhone={String(o.cells[13] ?? '').trim()} guestName={String(o.cells[2] ?? '').trim().split(/\s+/)[0]} />
     : null;
   const isAdmin = s.me?.role === 'Admin';
+  /* Resold: nothing to send until we know the host's flat. The other
+     messages appear, filled with the host's details, once it is pasted. */
+  if (resold && !bf) {
+    return (
+      <View style={{ gap: 10 }}>
+        {rewriter}
+        <View style={[st.card, { gap: 4 }]}>
+          <Text style={st.emptyT}>Messages for this guest</Text>
+          <Text style={st.empty}>
+            This guest stays in the host’s flat. Paste the host’s message above — the Wi-Fi, directions, check-out and
+            other messages then appear here filled with that flat’s details, and Roam in Heels ({ROAM_CONTACT.phone}) as the contact.
+          </Text>
+        </View>
+      </View>
+    );
+  }
   if (!list.length) {
     return (
       <View style={{ gap: 10 }}>
@@ -93,7 +111,9 @@ function MessageCard({ t, row, values, facts, prop, guestPhone, dueNow, open, on
      detail is added to the unit, or the text is edited for this send. */
   const blocked = /\{[a-z][a-z0-9_]*\}/.test(out);
 
-  const images = t.images || [];
+  /* A template's photos are of OUR units; a guest housed in a host's flat must
+     not be sent them as if they were where they are staying. */
+  const images = hostUnit && t.audience !== 'host' ? [] : (t.images || []);
   const files = usePhotoFiles(open ? images : [], s.pin);
   const canShareFiles = Platform.OS === 'web' && !!files && !!(navigator as any)?.canShare?.({ files });
   /* WhatsApp's click-to-chat link carries text only. Photos go through the
@@ -179,7 +199,7 @@ function MessageCard({ t, row, values, facts, prop, guestPhone, dueNow, open, on
               </Text>
               <Text style={st.warnS}>
                 {hostUnit
-                  ? 'The guest is in a host’s ' + prop + ' — add it to that unit under Setup → Hosts, or edit the text below for this send.'
+                  ? 'The guest is in a host’s ' + prop + ' — add it to the host’s message at the top of this tab, or edit the text below for this send.'
                   : s.me?.role === 'Admin'
                   ? 'Add it under Add → Property → ' + prop + ' → Guest info, or edit the text below for this send.'
                   : 'Ask an Admin to add it to ' + prop + '’s guest info, or edit the text below for this send.'}
@@ -430,17 +450,31 @@ function textHeight(t: string, w: number) {
   return Math.max(220, Math.min(2400, lines * 20 + 34));
 }
 const rwKey = (row: number) => 'spira_hostmsg_v1:' + (row || 'lib');
-export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }: { row?: number; guestPhone?: string; guestName?: string }) {
+export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '', saved: server }: { row?: number; guestPhone?: string; guestName?: string; saved?: BookingFacts }) {
   const s = useStore();
   const toast = useToast();
-  const saved = useMemo(() => { try { return JSON.parse(globalThis.localStorage?.getItem(rwKey(row)) || 'null'); } catch { return null; } }, [row]);
+  /* A booking's pasted message lives on the server (shared by every phone);
+     this browser's own copy only adds unsent edits on top. */
+  const saved = useMemo(() => {
+    let local: any = null;
+    try { local = JSON.parse(globalThis.localStorage?.getItem(rwKey(row)) || 'null'); } catch {}
+    if (!server) return local;
+    const mine = local && local.src === server.source && local.res;
+    return {
+      src: server.source, lang: server.lang,
+      res: mine ? local.res : { message: server.message, notCarried: [], removed: [], missing: [], lang: server.lang, contactNotes: [], ourContact: ROAM_CONTACT.name + ' · ' + ROAM_CONTACT.phone },
+      out: mine ? local.out : server.message,
+      at: server.updated_at, by: server.updated_by,
+    };
+  }, [row, server?.updated_at]);
   const [src, setSrc] = useState<string>(saved?.src || '');
   const [lang, setLang] = useState<'en' | 'hinglish' | 'hi'>(saved?.lang || 'en');
   const [res, setRes] = useState<Rewrite | null>(saved?.res || null);
   const [out, setOut] = useState<string>(saved?.out || '');
   const [busy, setBusy] = useState(false);
   const [boxW, setBoxW] = useState(320);
-  const [open, setOpen] = useState<boolean>(!!saved?.res || !row);
+  /* On a booking it starts open only while nothing has been pasted yet. */
+  const [open, setOpen] = useState<boolean>(!row || !saved?.res);
   useEffect(() => { try { globalThis.localStorage?.setItem(rwKey(row), JSON.stringify({ src, lang, res, out })); } catch {} }, [src, lang, res, out]);
 
   const run = async () => {
@@ -449,6 +483,8 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
     try {
       const r = await api.aiRewriteMessage(s.pin, src, row, lang);
       setRes(r); setOut(r.message);
+      /* The booking's other messages now fill from this flat — fetch them. */
+      if (row) s.reloadLogs();
     } catch (e: any) { toast(String(e?.message || e), false); }
     finally { setBusy(false); }
   };
@@ -470,7 +506,7 @@ export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }
         <View style={st.rwIcon}><Text style={{ fontSize: 16 }}>✨</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={st.title}>Host’s unit details → guest message</Text>
-          <Text style={st.status}>{res ? 'Rewritten · edit, then copy or send' : 'Paste what the host sent; get it in Roam in Heels style'}</Text>
+          <Text style={st.status}>{res ? (saved?.at && !open ? 'Host’s flat details added · ' + when(saved.at) + (saved.by ? ' by ' + saved.by : '') + ' · tap to change' : 'Rewritten · edit, then copy or send') : row ? 'Step 1 — paste the host’s message to prepare this guest’s messages' : 'Paste what the host sent; get it in Roam in Heels style'}</Text>
         </View>
         {row ? <Text style={st.chev}>{open ? '−' : '+'}</Text> : null}
       </TouchableOpacity>

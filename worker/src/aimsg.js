@@ -11,7 +11,7 @@
 import { geminiOnce, Busy, MODEL_DEFAULT, FALLBACK_DEFAULT } from './ai.js';
 import { checkBudget, recordUsage, costUsd, cachedReport } from './aibudget.js';
 
-const PROMPT_V = 7;
+const PROMPT_V = 8;
 
 /* The number every guest message points to (owner, 02-Dec-2026). */
 const ROAM_CONTACT_PHONE = '+91 89203 72018';
@@ -69,15 +69,62 @@ function missingFrom(text, out) {
   return miss.slice(0, 12);
 }
 
+/* Facts pulled from the host's text for the booking's other messages. Keys
+   match the unit facts the message library already uses ({address},
+   {wifi_name} …) plus three the host message often has. */
+const FACT_KEYS = [
+  ['address', 'Full address: flat/tower/floor, building, area, city, pincode'],
+  ['map_link', 'Google Maps or other map URL, exactly'],
+  ['landmark', 'Nearby landmark'],
+  ['wifi_name', 'Wi-Fi network name, exactly'],
+  ['wifi_password', 'Wi-Fi password, exactly, character for character'],
+  ['checkin_time', 'Check-in time as the host gave it'],
+  ['checkout_time', 'Check-out time as the host gave it'],
+  ['entry', 'How to get in: lockbox/door/gate codes and where, key pickup — exactly, without any person\'s name or phone'],
+  ['parking', 'Parking instructions'],
+  ['house_rules', 'House rules'],
+];
+/* A fact the guest types or taps must be in the host's text verbatim, or it
+   is dropped rather than trusted. */
+const VERBATIM = new Set(['map_link', 'wifi_name', 'wifi_password']);
+function cleanFacts(raw, text) {
+  const f = {};
+  for (const [k] of FACT_KEYS) {
+    let v = String((raw && raw[k]) || '').trim().slice(0, 600);
+    if (!v) continue;
+    if (VERBATIM.has(k) && !text.includes(v)) continue;
+    v = v.replace(PHONE_RE, '').replace(/\s{2,}/g, ' ').trim();   // never a host's number
+    if (v) f[k] = v;
+  }
+  return f;
+}
+
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
     message: { type: 'STRING', description: 'The finished WhatsApp message to the guest.' },
     removed: { type: 'ARRAY', items: { type: 'STRING' }, description: 'What you deliberately left out of the host text, briefly (e.g. "host\'s brand name", "payment note").' },
     missing: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Things to check before sending: details a guest usually needs that the host did NOT give (e.g. Wi-Fi, check-in time), or clashes between the host text and the booking. Empty if none.' },
+    facts: {
+      type: 'OBJECT',
+      description: 'The unit details from the HOST text, copied exactly (empty string if not given). Used to fill our other guest messages for this booking.',
+      properties: Object.fromEntries(FACT_KEYS.map(([k, d]) => [k, { type: 'STRING', description: d }])),
+      required: FACT_KEYS.map(([k]) => k),
+    },
   },
-  required: ['message', 'removed', 'missing'],
+  required: ['message', 'removed', 'missing', 'facts'],
 };
+
+async function saveForBooking(env, me, row, text, out) {
+  if (!row) return;
+  await env.DB.prepare(
+    `INSERT INTO booking_facts (booking_row, source, facts, message, lang, updated_at, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(booking_row) DO UPDATE SET source = excluded.source, facts = excluded.facts, message = excluded.message,
+       lang = excluded.lang, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+  ).bind(row, text, JSON.stringify(out.facts || {}), out.message, out.lang || 'en', new Date().toISOString(), me.username || '')
+    .run().catch(() => {});   // table not created yet: the rewrite still works
+}
 
 export async function rewriteHostMessage(env, me, d, deps) {
   if (!env.GEMINI_API_KEY) throw new Error('AI is not set up yet (missing GEMINI_API_KEY).');
@@ -145,12 +192,13 @@ ${examples || '(none yet)'}`;
   const label = '[host message] ' + text.replace(/\s+/g, ' ').slice(0, 60);
   if (hit) {
     await recordUsage(env, { user: me.username, model, question: label, ok: 1, cached: 1, key: cacheKey });
+    await saveForBooking(env, me, row, text, hit);
     return { ok: true, ...hit, cached: true, ms: Date.now() - t0 };
   }
   const req = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: 'Host’s message:\n"""\n' + text + '\n"""\n\nWrite the guest message in ' + LANG[lang] + '.' }] }],
-    generationConfig: { maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
+    generationConfig: { maxOutputTokens: 2500, responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
   };
   const deadline = t0 + 45000;
 
@@ -200,11 +248,13 @@ ${examples || '(none yet)'}`;
     contactNotes,
     ourContact: ours.name + ' · ' + ours.phone,
     notCarried: missingFrom(text, message),
+    facts: cleanFacts(j.facts, text),
     removed: (Array.isArray(j.removed) ? j.removed : []).slice(0, 6).map((x) => String(x).slice(0, 120)),
     missing: (Array.isArray(j.missing) ? j.missing : []).slice(0, 6).map((x) => String(x).slice(0, 200)),
     lang, engine,
   };
   const u = await recordUsage(env, { user: me.username, model: tag, question: label, ok: 1, in: usage.in, cachedTok: usage.cached, out: usage.out, cost, key: cacheKey, report: out });
+  await saveForBooking(env, me, row, text, out);
   return { ok: true, ...out, ms: Date.now() - t0, usage: { budget: u.budget, spentInr: u.spentInr, pct: u.pct } };
 }
 

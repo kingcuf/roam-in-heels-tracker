@@ -1578,7 +1578,15 @@ export type MessageTemplate = {
 export type MessageImage = { id: number; type: string; name: string };
 export type PropertyFact = { property: string; key: string; label: string; value: string };
 export type MessageSend = { booking_row: number; template_id: number; recipient: string; sent_by: string; sent_at: string };
-export type MessagesData = { templates: MessageTemplate[]; facts: PropertyFact[]; sends: MessageSend[] };
+/* A resold booking's host-unit details, pulled from the host's pasted message
+   (booking page → Messages). Keys match the unit facts ({address}, {wifi_name}
+   …) plus entry / parking / house_rules / landmark. */
+export type BookingFacts = { source: string; facts: Record<string, string>; message: string; lang: string; updated_at: string; updated_by: string };
+export type MessagesData = { templates: MessageTemplate[]; facts: PropertyFact[]; sends: MessageSend[]; bookingFacts?: Record<string, BookingFacts> };
+
+/* The one contact every resold guest is given (owner, 02-Dec-2026): never
+   the host's people. Same number the server's rewriter uses. */
+export const ROAM_CONTACT = { name: 'Roam in Heels', phone: '+91 89203 72018' };
 
 /* The unit facts the app knows by name. Anything else an Admin adds is a
    custom fact ({door_code}, {parking_slot} …). */
@@ -1810,6 +1818,23 @@ export function guestFactsFor(o: { r: number; cells: any[] }, messages: Messages
   const own = factsOf(messages, stayPropOf(o.cells));
   const deal = dealOf(hosts, o.r);
   const u = deal && deal.unit_id ? unitById(hosts, deal.unit_id) : null;
+  /* Pasted host message wins: it is this booking's own, newest word on the
+     flat the guest is actually in. Contact is always Roam in Heels. */
+  const bf = messages?.bookingFacts?.[String(o.r)];
+  if (bf && bf.facts && Object.keys(bf.facts).length) {
+    const facts: Record<string, string> = {};
+    for (const k of ['host_name', 'host_phone']) if (own[k]) facts[k] = own[k];   // host-audience messages only
+    if (u) for (const [k, v] of [['address', u.address], ['map_link', u.map_link], ['wifi_name', u.wifi_name], ['wifi_password', u.wifi_password], ['checkin_time', u.checkin_time], ['checkout_time', u.checkout_time]] as const) {
+      if (String(v || '').trim()) facts[k] = String(v).trim();
+    }
+    for (const [k, v] of Object.entries(bf.facts)) if (String(v || '').trim()) facts[k] = String(v).trim();
+    facts.manager_name = ROAM_CONTACT.name;
+    facts.manager_phone = ROAM_CONTACT.phone;
+    const addr = facts.address || '';
+    const flat = (addr.match(/\b(?:flat|apt|apartment|unit)\s*(?:no\.?|number|#)?\s*([A-Za-z]?-?\d+[A-Za-z]?)/i) || [])[1] || '';
+    const hostUnit = u || ({ unit: flat || 'host flat', building: addr.split(',').slice(0, 3).join(',').trim() } as any);
+    return { facts, hostUnit: hostUnit as HostUnit };
+  }
   if (!u) return { facts: own, hostUnit: null as HostUnit | null };
   const facts: Record<string, string> = {};
   for (const k of CONTACT_FACTS) if (own[k]) facts[k] = own[k];

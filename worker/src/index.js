@@ -1347,7 +1347,7 @@ const MESSAGE_RECIPIENTS = new Set(['guest', 'host', 'manager', 'other']);
 const FACT_KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 
 async function messagesData(env) {
-  const [t, f, sends, imgs] = await Promise.all([
+  const [t, f, sends, imgs, bf] = await Promise.all([
     env.DB.prepare(
       `SELECT id, title, body, stage, audience, properties, preset, sort, updated_at, updated_by
          FROM message_templates WHERE removed_at = '' ORDER BY sort, id`).all(),
@@ -1355,6 +1355,9 @@ async function messagesData(env) {
     env.DB.prepare(
       'SELECT booking_row, template_id, recipient, sent_by, sent_at FROM message_sends ORDER BY id').all(),
     messageImages(env).catch(() => ({})),
+    /* Host's-unit details for resold bookings (migration 0018). Tolerates the
+       table not existing yet, so messages keep working before it is applied. */
+    env.DB.prepare('SELECT booking_row, source, facts, message, lang, updated_at, updated_by FROM booking_facts').all().catch(() => ({ results: [] })),
   ]);
   const templates = (t.results || []).map((x) => {
     let props = [];
@@ -1362,7 +1365,13 @@ async function messagesData(env) {
     return { ...x, properties: Array.isArray(props) ? props : [] };
   });
   for (const x of templates) x.images = imgs[x.id] || [];
-  return { templates, facts: f.results || [], sends: sends.results || [] };
+  const bookingFacts = {};
+  for (const r of bf.results || []) {
+    let facts = {};
+    try { facts = JSON.parse(r.facts || '{}') || {}; } catch {}
+    bookingFacts[r.booking_row] = { source: r.source, facts, message: r.message, lang: r.lang, updated_at: r.updated_at, updated_by: r.updated_by };
+  }
+  return { templates, facts: f.results || [], sends: sends.results || [], bookingFacts };
 }
 
 async function saveTemplate(env, me, d) {
