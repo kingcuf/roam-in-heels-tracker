@@ -39,9 +39,16 @@ export function BookingMessages({ row }: { row: number }) {
   if (!o) return null;
   if (!data) return <Text style={st.empty}>Messages need the latest server — refresh in a minute.</Text>;
   const prop = stayPropOf(o.cells);
+  /* Resold: the guest stays in a host's unit, and the host's own message is
+     where its details come from. */
+  const rewriter = o.cells[3] === 'Resold'
+    ? <HostMessageRewriter row={row} guestPhone={String(o.cells[13] ?? '').trim()} guestName={String(o.cells[2] ?? '').trim().split(/\s+/)[0]} />
+    : null;
   const isAdmin = s.me?.role === 'Admin';
   if (!list.length) {
     return (
+      <View style={{ gap: 10 }}>
+      {rewriter}
       <View style={st.card}>
         <Text style={st.emptyT}>No messages yet</Text>
         <Text style={st.empty}>
@@ -50,6 +57,7 @@ export function BookingMessages({ row }: { row: number }) {
             : 'An Admin sets up the message library under Add → Messages.'}
         </Text>
       </View>
+      </View>
     );
   }
   /* A guest in a host's unit gets that unit's address and Wi-Fi (see guestFactsFor). */
@@ -57,6 +65,7 @@ export function BookingMessages({ row }: { row: number }) {
   const values = messageValues(o, facts, hostUnit);
   return (
     <View style={{ gap: 10 }}>
+      {rewriter}
       {list.map((t) => (
         <MessageCard
           key={t.id} t={t} row={row} values={values} facts={facts} prop={hostUnit ? 'host unit ' + hostUnit.unit : prop} hostUnit={!!hostUnit}
@@ -402,7 +411,132 @@ export function UnitFactsEditor({ property }: { property: string }) {
   );
 }
 
+/* ══ host's message → our guest message ══
+   Resold bookings: the host sends their unit details in their own words and
+   branding. Paste it here; the AI rewrites it as a Roam in Heels message
+   (the server keeps every code, password, link and number, and lists any it
+   could not find in the rewrite). The result is editable before it is sent.
+   The last paste and result are kept per booking in this browser. */
+type Rewrite = { message: string; notCarried: string[]; removed: string[]; missing: string[]; lang: string };
+const RW_LANGS: { key: 'en' | 'hinglish' | 'hi'; label: string }[] = [
+  { key: 'en', label: 'English' }, { key: 'hinglish', label: 'Hinglish' }, { key: 'hi', label: 'हिंदी' },
+];
+const rwKey = (row: number) => 'spira_hostmsg_v1:' + (row || 'lib');
+export function HostMessageRewriter({ row = 0, guestPhone = '', guestName = '' }: { row?: number; guestPhone?: string; guestName?: string }) {
+  const s = useStore();
+  const toast = useToast();
+  const saved = useMemo(() => { try { return JSON.parse(globalThis.localStorage?.getItem(rwKey(row)) || 'null'); } catch { return null; } }, [row]);
+  const [src, setSrc] = useState<string>(saved?.src || '');
+  const [lang, setLang] = useState<'en' | 'hinglish' | 'hi'>(saved?.lang || 'en');
+  const [res, setRes] = useState<Rewrite | null>(saved?.res || null);
+  const [out, setOut] = useState<string>(saved?.out || '');
+  const [busy, setBusy] = useState(false);
+  const [outH, setOutH] = useState(0);
+  const [open, setOpen] = useState<boolean>(!!saved?.res || !row);
+  useEffect(() => { try { globalThis.localStorage?.setItem(rwKey(row), JSON.stringify({ src, lang, res, out })); } catch {} }, [src, lang, res, out]);
+
+  const run = async () => {
+    if (src.trim().length < 15) { toast('Paste the host’s message first', false); return; }
+    setBusy(true);
+    try {
+      const r = await api.aiRewriteMessage(s.pin, src, row, lang);
+      setRes(r); setOut(r.message);
+    } catch (e: any) { toast(String(e?.message || e), false); }
+    finally { setBusy(false); }
+  };
+  const copy = async () => {
+    if (Platform.OS === 'web' && (navigator as any)?.clipboard) {
+      try { await (navigator as any).clipboard.writeText(out); toast('Copied — paste it into WhatsApp', true); return; } catch { /* fall through */ }
+    }
+    try { await Share.share({ message: out }); } catch { /* dismissed */ }
+  };
+  const wa = () => {
+    if (!guestPhone.replace(/\D/g, '')) { toast('No guest mobile on this booking', false); return; }
+    Linking.openURL(waLink(guestPhone, out)).catch(() => toast('Couldn’t open WhatsApp', false));
+  };
+  if (!s.can('booking.update')) return null;
+
+  return (
+    <View style={[st.card, st.rwCard]}>
+      <TouchableOpacity style={st.head} onPress={() => setOpen(!open)} activeOpacity={0.7} disabled={!row}>
+        <View style={st.rwIcon}><Text style={{ fontSize: 16 }}>✨</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={st.title}>Host’s unit details → guest message</Text>
+          <Text style={st.status}>{res ? 'Rewritten · edit, then copy or send' : 'Paste what the host sent; get it in Roam in Heels style'}</Text>
+        </View>
+        {row ? <Text style={st.chev}>{open ? '−' : '+'}</Text> : null}
+      </TouchableOpacity>
+      {open ? (
+        <View style={{ marginTop: 12, gap: 10 }}>
+          <TextInput
+            value={src} onChangeText={setSrc} multiline placeholder={'Paste the host’s message here — address, Wi-Fi, lockbox code, directions…'}
+            placeholderTextColor={C.muted} style={[st.input, st.rwSrc]} textAlignVertical="top"
+          />
+          <View style={st.rwRow}>
+            <View style={st.rwSeg}>
+              {RW_LANGS.map((l) => (
+                <TouchableOpacity key={l.key} onPress={() => setLang(l.key)} style={[st.rwSegBtn, lang === l.key && st.rwSegOn]}>
+                  <Text style={[st.rwSegTxt, lang === l.key && st.rwSegTxtOn]}>{l.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {src ? <TouchableOpacity onPress={() => { setSrc(''); setRes(null); setOut(''); }} hitSlop={8}><Text style={st.link}>Clear</Text></TouchableOpacity> : null}
+          </View>
+          <Btn title={busy ? 'Rewriting…' : res ? '↻ Rewrite again' : '✨ Rewrite for ' + (guestName || 'the guest')} onPress={run} disabled={busy || src.trim().length < 15} />
+
+          {res ? (
+            <>
+              {res.notCarried.length ? (
+                <View style={st.warn}>
+                  <Text style={st.warnT}>Not found in the rewrite — check before sending</Text>
+                  <Text style={st.warnS}>{res.notCarried.join('  ·  ')}</Text>
+                </View>
+              ) : (
+                <View style={st.rwOk}><Text style={st.rwOkT}>✓ Every code, password, link and number from the host is in the message</Text></View>
+              )}
+              {res.missing.length ? (
+                <View style={st.rwCheck}>
+                  <Text style={st.rwCheckT}>Check</Text>
+                  {res.missing.map((m, i) => <Text key={i} style={st.rwCheckS}>{'• ' + m}</Text>)}
+                </View>
+              ) : null}
+              {/* Grows with the message so the whole thing can be read before sending. */}
+              <TextInput value={out} onChangeText={setOut} multiline textAlignVertical="top"
+                onContentSizeChange={(e) => setOutH(Math.ceil(e.nativeEvent.contentSize.height) + 26)}
+                style={[st.bubble, st.bubbleEdit, { minHeight: 220, height: Math.max(220, outH) }]} />
+              {res.removed.length ? <Text style={st.linkNote}>{'Left out: ' + res.removed.join(' · ')}</Text> : null}
+              {row ? (
+                <TouchableOpacity style={[st.wa, !guestPhone && st.waOff]} onPress={wa} activeOpacity={0.85}>
+                  <Text style={[st.waTxt, !guestPhone && { color: C.muted }]}>WhatsApp guest</Text>
+                  {guestPhone ? <Text style={st.waSub}>{guestPhone}</Text> : null}
+                </TouchableOpacity>
+              ) : null}
+              <View style={st.altRow}>
+                <TouchableOpacity style={st.alt} onPress={copy}><Text style={st.altTxt}>Copy message</Text></TouchableOpacity>
+              </View>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export const st = StyleSheet.create({
+  rwCard: { borderWidth: 1, borderColor: 'rgba(185,128,54,0.35)' },
+  rwIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: C.amberbg, alignItems: 'center', justifyContent: 'center' },
+  rwSrc: { minHeight: 130, lineHeight: 20, paddingTop: 10 },
+  rwRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  rwSeg: { flexDirection: 'row', backgroundColor: C.bone, borderRadius: 10, padding: 3, gap: 2 },
+  rwSegBtn: { paddingVertical: 6, paddingHorizontal: 11, borderRadius: 8 },
+  rwSegOn: { backgroundColor: '#fff' },
+  rwSegTxt: { fontFamily: F.semi, fontSize: 12.5, color: C.bark },
+  rwSegTxtOn: { color: C.ink, fontFamily: F.bold },
+  rwOk: { backgroundColor: C.greenbg, borderRadius: 12, padding: 10 },
+  rwOkT: { fontFamily: F.semi, fontSize: 12.5, color: C.green },
+  rwCheck: { backgroundColor: C.amberbg, borderRadius: 12, padding: 10, gap: 3 },
+  rwCheckT: { fontFamily: F.bold, fontSize: 12.5, color: C.blue2 },
+  rwCheckS: { fontFamily: F.med, fontSize: 12, color: '#6B4A1C', lineHeight: 17 },
   card: { backgroundColor: C.card, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 },
   cardDue: { borderWidth: 1.5, borderColor: C.copper },
   empty: { fontFamily: F.med, fontSize: 13, color: C.muted, lineHeight: 19 },

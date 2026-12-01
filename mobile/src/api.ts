@@ -112,6 +112,9 @@ export const api = {
   askAI: (pin: string, question: string, history: { q: string; a: string }[], mode?: 'chat' | 'report') =>
     call('askAI', { pin, payload: { question, history, mode } }, 65000),
   aiUsage: (pin: string) => call('aiUsage', { pin }),
+  /* Host's unit message → a Roam in Heels message to the guest. */
+  aiRewriteMessage: (pin: string, text: string, row: number, lang: 'en' | 'hinglish' | 'hi') =>
+    call('aiRewriteMessage', { pin, payload: { text, row, lang } }, 50000),
   aiSetBudget: (pin: string, budget: number) => call('aiSetBudget', { pin, payload: { budget } }),
   aiTestAlert: (pin: string) => call('aiTestAlert', { pin }),
   /* basis: where a booking's money lands — 'booked' (Booking Date) or 'stay'

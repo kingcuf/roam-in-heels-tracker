@@ -20,7 +20,7 @@
    deployment with the GEMINI_MODEL var. */
 import { checkBudget, recordUsage, costUsd, cacheKey, cachedReport } from './aibudget.js';
 
-const MODEL_DEFAULT = 'gemini-3.1-flash-lite';
+export const MODEL_DEFAULT = 'gemini-3.1-flash-lite';
 const MAX_TURNS = 6;
 
 const MEASURES = ['revenue', 'bookings', 'nights', 'avg_booking_value', 'pending', 'guest_paid',
@@ -363,14 +363,14 @@ ${mode === 'report'
    turn cannot get through moves to the fallback model; once a conversation
    has started it stays on one model, because Gemini's thought signatures are
    only valid on the model that wrote them. */
-const FALLBACK_DEFAULT = 'gemini-3.5-flash-lite';
+export const FALLBACK_DEFAULT = 'gemini-3.5-flash-lite';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-class Busy extends Error {}
+export class Busy extends Error {}
 
 /* Whole question must finish inside the app's 60 s wait. */
 const DEADLINE_MS = 50000;
 
-async function geminiOnce(env, model, body, deadline) {
+export async function geminiOnce(env, model, body, deadline) {
   for (let attempt = 0; ; attempt++) {
     const left = deadline - Date.now();
     if (left < 3000) throw new Error('The AI took too long. Try a simpler question.');

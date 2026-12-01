@@ -8,7 +8,7 @@ import {
   CHECKLIST_PRESETS, LINKABLE_PRESETS, MESSAGE_STAGES, MESSAGE_VARS, MessageAudience, MessageStage, MessageTemplate,
   STARTER_MESSAGES, UNIT_FACTS, ciParse, factsOf, messageValues, renderMessage, stayPropOf, varLabel,
 } from '../logic';
-import { MessagePhotosEditor, StagedPhoto, stageName, st as ms } from '../messages';
+import { HostMessageRewriter, MessagePhotosEditor, StagedPhoto, stageName, st as ms } from '../messages';
 
 /* ── Add → Messages: the message library (Admin) ────────────────────────────
    The list reads as the guest journey (before check-in → check-out), since
@@ -66,6 +66,10 @@ export default function MessageLibrary({ active = true }: { active?: boolean }) 
           <Btn title={seeding ? 'Adding…' : 'Add the 7 starter messages'} onPress={seed} disabled={seeding} />
         </View>
       ) : null}
+
+      {/* For a resold booking, the same tool also sits on the booking's
+          Messages tab, where it fills in the guest's name and dates. */}
+      <HostMessageRewriter />
 
       <Btn title="+ New message" kind={templates.length ? 'primary' : 'ghost'} onPress={() => setDraft({ ...BLANK })} />
 

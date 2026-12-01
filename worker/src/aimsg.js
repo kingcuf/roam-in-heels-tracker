@@ -1,0 +1,169 @@
+/* ─────────────── HOST MESSAGE → OUR GUEST MESSAGE ───────────────
+   On a resold booking the host sends their unit's details (address, Wi-Fi,
+   lockbox, directions) in their own words and branding. This rewrites that
+   text as a Roam in Heels message to the guest, in the voice of our own guest
+   templates, keeping every practical detail exactly.
+
+   The model is trusted with tone, never with facts: after it answers, every
+   URL, phone number, code, password-looking token and 3+ digit number in the
+   host's text is checked against the rewrite, and anything missing is
+   returned as a warning to look at before sending. */
+import { geminiOnce, Busy, MODEL_DEFAULT, FALLBACK_DEFAULT } from './ai.js';
+import { checkBudget, recordUsage, costUsd, cachedReport } from './aibudget.js';
+
+const PROMPT_V = 4;
+
+const LANG = {
+  en: 'English',
+  hinglish: 'Hinglish — Hindi sentences written in English letters, the way Indian guests text (e.g. "Gate 3 par guard ko batayein ki aap Flat 302 ke liye aaye hain. Chaabi guard ke paas hai."). Labels like Wi-Fi, Password, Check-out can stay in English; every sentence must be Hindi in English letters, NOT English',
+  hi: 'simple Hindi in Devanagari script — every sentence in Hindi, NOT English (keep Wi-Fi names, passwords, codes, links and addresses exactly as given, in English letters)',
+};
+
+/* Details a guest cannot do without. Normalised so "98765 43210" and
+   "9876543210" match. */
+function criticalTokens(full) {
+  /* Lines about money or the host's own paperwork are meant to be dropped,
+     so their numbers are not "details the guest needs". */
+  const text = full.split('\n').filter((l) => !/(payment|commission|paid|recei?ved|recived|settle|invoice|\brent\b|\bcash\b|\bthx\b|\brate\b|tariff|₹|rs\.?\s*\d|inr|booking ?(ref|id)|\bref\b|regards|thank you for booking)/i.test(l)).join('\n');
+  const out = new Map();   // normalised -> as written
+  const add = (raw, norm) => { const n = norm ?? raw.toLowerCase(); if (n && !out.has(n)) out.set(n, raw.trim()); };
+  const urls = text.match(/https?:\/\/[^\s)>\]]+|(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|bit\.ly)\/[^\s)>\]]+/gi) || [];
+  urls.forEach((u) => add(u.replace(/[.,;!]+$/, ''), u.replace(/[.,;!]+$/, '').toLowerCase()));
+  let rest = text;
+  urls.forEach((u) => { rest = rest.split(u).join(' '); });
+  (rest.match(/\+?\d[\d\s-]{8,}\d/g) || []).forEach((p) => add(p, 'tel:' + p.replace(/\D/g, '').slice(-10)));
+  (rest.match(/\b(?=[A-Za-z0-9@#_.\-]*\d)(?=[A-Za-z0-9@#_.\-]*[A-Za-z])[A-Za-z0-9@#_.\-]{4,}\b/g) || []).forEach((t) => add(t));
+  /* Times are reworded freely (10am → 10:00 AM), so they are not checked. */
+  rest = rest.replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/gi, ' ');
+  (rest.match(/\b\d{3,}\b/g) || []).forEach((n) => {
+    if ([...out.keys()].some((k) => k.startsWith('tel:') && k.includes(n))) return;
+    add(n);
+  });
+  /* "Password: sunset", "code - 4471", "wifi name: Spira_5G" */
+  const kv = /\b(pass(?:word)?|pwd|pin|code|lock ?box|key ?box|wi-?fi(?: name| id| network)?|ssid|network|flat|apartment|apt|unit|tower|block|floor|gate)\b\s*(?:no\.?|number|#)?\s*[:=\-–]\s*([^\n,;]{1,40})/gi;
+  let m;
+  while ((m = kv.exec(text))) { const v = m[2].trim().replace(/[.!]+$/, ''); if (v) add(v); }
+  for (const k of [...out.keys()]) {
+    if (k.startsWith('tel:')) continue;
+    if ([...out.keys()].some((o) => o !== k && !o.startsWith('tel:') && /^\d+$/.test(k) && o.replace(/[^a-z0-9]/g, '') === k)) out.delete(k);
+  }
+  return out;
+}
+function missingFrom(text, out) {
+  const flat = out.toLowerCase();
+  const digits = out.replace(/\D/g, '');
+  const miss = [];
+  for (const [norm, raw] of criticalTokens(text)) {
+    const ok = norm.startsWith('tel:') ? digits.includes(norm.slice(4)) : flat.includes(norm);
+    if (!ok) miss.push(raw);
+  }
+  return miss.slice(0, 12);
+}
+
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    message: { type: 'STRING', description: 'The finished WhatsApp message to the guest.' },
+    removed: { type: 'ARRAY', items: { type: 'STRING' }, description: 'What you deliberately left out of the host text, briefly (e.g. "host\'s brand name", "payment note").' },
+    missing: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Things to check before sending: details a guest usually needs that the host did NOT give (e.g. Wi-Fi, check-in time), or clashes between the host text and the booking. Empty if none.' },
+  },
+  required: ['message', 'removed', 'missing'],
+};
+
+export async function rewriteHostMessage(env, me, d, deps) {
+  if (!env.GEMINI_API_KEY) throw new Error('AI is not set up yet (missing GEMINI_API_KEY).');
+  const text = String(d.text || '').trim().slice(0, 4000);
+  if (text.length < 15) throw new Error('Paste the host’s message first.');
+  const lang = LANG[d.lang] ? d.lang : 'en';
+  const row = Number(d.row) || 0;
+  const t0 = Date.now();
+
+  const [b, tpl] = await Promise.all([
+    row ? env.DB.prepare(`SELECT lead_guest, checkin_date, checkout_date, checkin_time, checkout_time, guests, booking_type, referrer
+                            FROM bookings WHERE id = ?`).bind(row).first() : null,
+    env.DB.prepare(`SELECT title, body FROM message_templates WHERE removed_at = '' AND audience = 'guest' ORDER BY sort, id LIMIT 4`).all(),
+  ]);
+  let first = b && b.lead_guest ? String(b.lead_guest).trim().split(/\s+/)[0] : '';
+  if (/^(guest|na|n\/a|-|\d+)$/i.test(first)) first = '';
+  const day = (iso) => {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(iso || ''))) return String(iso || '');
+    const dt = new Date(String(iso).slice(0, 10) + 'T00:00:00Z');
+    return dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  };
+  const booking = b ? [
+    first && `Guest first name: ${first}`,
+    b.checkin_date && `Check-in: ${day(b.checkin_date)}${b.checkin_time ? ' from ' + b.checkin_time : ''}`,
+    b.checkout_date && `Check-out: ${day(b.checkout_date)}${b.checkout_time ? ' by ' + b.checkout_time : ''}`,
+    b.guests && `Guests: ${b.guests}`,
+  ].filter(Boolean).join('\n') : '';
+  const examples = (tpl.results || []).map((t) => `--- ${t.title} ---\n${t.body}`).join('\n\n');
+
+  const system = `LANGUAGE: write the guest message entirely in ${LANG[lang]}.
+
+You write WhatsApp messages to guests for Roam in Heels, a short-stay rental company in India.
+
+The user pastes a message that ANOTHER HOST sent us about their unit (our guest will stay there). Rewrite it as one message from Roam in Heels to the guest.
+
+Rules:
+- Keep EVERY practical detail exactly as written: address, flat/tower/floor, landmarks, directions, map links, Wi-Fi name and password, lockbox/door/gate codes, key pickup, parking, check-in/out times, house rules, emergency or caretaker contact numbers. Copy codes, passwords, numbers and links character for character. Never invent, correct or "fix" a detail.
+- Remove anything that shows it is another host's property or business: their brand or company name, their own sign-off, their booking references, payment, commission or rates talk, and anything addressed to us rather than to the guest. Do not mention another host, a partner or a resale.
+- If a contact number in the host text is for the on-site caretaker or for the guest to call on arrival, keep it as the property contact.
+- Voice: warm, short and clear like our own templates below — "Hi <name>!", a line or two, then the details. Use a few emoji the way the examples do (📍 address, 📶 Wi-Fi, 🔑 entry, 🚗 parking). Put each detail on its own line, label first ("Wi-Fi: …", "Password: …"). WhatsApp formatting only (*bold* sparingly), no markdown headings.
+- Order: greeting → address & how to reach → how to get in → Wi-Fi → house rules → contact → warm close signed "Team Roam in Heels".
+- If the host's check-in or check-out time differs from the booking's, use the HOST's time (it is their unit's rule) and add a line to "missing" such as "Host says check-in 1 PM; booking says 2 PM — confirm with the guest".
+- Write in ${LANG[lang]}.
+${booking ? `- Personalise with this booking (use only what is useful):\n${booking}` : '- No booking is linked: greet with "Hi there" and do not invent a name or dates.'}
+
+Our own guest templates, for tone and layout only — copy their warmth, NOT their language (their {placeholders} are not data):
+${examples || '(none yet)'}`;
+
+  const model0 = env.GEMINI_MODEL || MODEL_DEFAULT;
+  /* Bump PROMPT_V whenever the instructions change, so old cached rewrites are not served. */
+  const key = 'msg' + PROMPT_V + '|' + lang + '|' + row + '|' + text;
+  const kbuf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(model0 + '§' + key + '§' + booking));
+  const cacheKey = [...new Uint8Array(kbuf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const hit = await cachedReport(env, cacheKey);
+  const label = '[host message] ' + text.replace(/\s+/g, ' ').slice(0, 60);
+  if (hit) {
+    await recordUsage(env, { user: me.username, model: model0, question: label, ok: 1, cached: 1, key: cacheKey });
+    return { ok: true, ...hit, cached: true, ms: Date.now() - t0 };
+  }
+  await checkBudget(env);
+
+  const req = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: 'Host’s message:\n"""\n' + text + '\n"""\n\nWrite the guest message in ' + LANG[lang] + '.' }] }],
+    generationConfig: { maxOutputTokens: 1500, responseMimeType: 'application/json', responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'low' } },
+  };
+  let model = model0, resp;
+  const deadline = t0 + 40000;
+  try { resp = await geminiOnce(env, model, req, deadline); }
+  catch (e) {
+    const fb = env.GEMINI_FALLBACK || FALLBACK_DEFAULT;
+    if (!(e instanceof Busy) || model === fb) throw e;
+    model = fb;
+    resp = await geminiOnce(env, model, req, deadline);
+  }
+  const um = resp.usageMetadata || {};
+  const cachedTok = um.cachedContentTokenCount || 0;
+  const usage = { in: Math.max(0, (um.promptTokenCount || 0) - cachedTok), cached: cachedTok, out: (um.candidatesTokenCount || 0) + (um.thoughtsTokenCount || 0) };
+  const raw = (resp.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+  let j;
+  try { j = JSON.parse(raw); } catch { j = null; }
+  if (!j || !String(j.message || '').trim()) {
+    await recordUsage(env, { user: me.username, model, question: label, ok: 0, in: usage.in, cachedTok: usage.cached, out: usage.out, cost: costUsd(model, usage) });
+    throw new Error('The AI could not rewrite this message. Try again.');
+  }
+  const message = String(j.message).trim().slice(0, 4000);
+  const out = {
+    message,
+    notCarried: missingFrom(text, message),
+    removed: (Array.isArray(j.removed) ? j.removed : []).slice(0, 6).map((x) => String(x).slice(0, 120)),
+    missing: (Array.isArray(j.missing) ? j.missing : []).slice(0, 6).map((x) => String(x).slice(0, 200)),
+    lang,
+  };
+  const u = await recordUsage(env, { user: me.username, model, question: label, ok: 1, in: usage.in, cachedTok: usage.cached, out: usage.out, cost: costUsd(model, usage), key: cacheKey, report: out });
+  return { ok: true, ...out, ms: Date.now() - t0, usage: { budget: u.budget, spentInr: u.spentInr, pct: u.pct } };
+}
+
+export const _msgInternals = { criticalTokens, missingFrom };
