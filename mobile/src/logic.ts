@@ -701,6 +701,56 @@ export function computePayback(e: LogBlock | null, cash: Cash, filter: string): 
   };
 }
 
+/* ── The individual charges behind Total Expense ──
+   The Report's expense card and its category breakdown are Worker figures; a
+   category only ever answered "how much went on Other", never "on what". These
+   are the same rows the Worker added up, read from the expense log the app
+   already holds, so naming every charge costs no extra request.
+
+   The filters mirror getDashboard() deliberately: the property filter, the
+   range on the txn date falling back to the month bucket, and the three spend
+   types (Deposit rows are left out there, so they are left out here and the
+   lines still sum to the card). The range compare is a raw string compare on
+   the cell, not a parsed date, because that is exactly what the Worker does —
+   parsing here would quietly take in an oddly-formatted row the card itself
+   left out, and the list would stop adding up to the figure above it. */
+export type ExpenseLine = {
+  date: string;       // 'd MMM', or 'MMM yyyy' for a row dated only by its month bucket
+  item: string;
+  category: string;
+  type: string;       // One-time | Recurring | Operating
+  property: string;
+  amt: number;
+};
+const SPEND_TYPES = ['One-time', 'Recurring', 'Operating'];
+export function expenseLines(e: LogBlock | null, filter: string, from: string, to: string): ExpenseLine[] {
+  const out: ExpenseLine[] = [];
+  (e?.rows || []).forEach((o) => {
+    const c = o.cells;
+    if (!c) return;
+    const type = String(c[7] || '');
+    if (SPEND_TYPES.indexOf(type) < 0) return;
+    if (filter && filter !== 'All' && String(c[3]) !== String(filter)) return;
+    const raw = String(c[0] || c[1] || '');
+    if (from || to) {
+      if (!raw) return;                       // undated rows are out of every range
+      if (from && raw < from) return;
+      if (to && raw > to) return;
+    }
+    const dt = ciParse(raw);
+    const dated = !!c[0];                     // false = only the month bucket is known
+    out.push({
+      date: dt ? (dated ? ciFmtDay(dt) : CI_MON[dt.getMonth()] + ' ' + dt.getFullYear()) : raw,
+      item: String(c[2] || '').trim() || '(no label)',
+      category: String(c[4] || 'Other'),
+      type,
+      property: String(c[3] || ''),
+      amt: ciNum(c[6]),
+    });
+  });
+  return out;
+}
+
 /* ── Monthly P&L per-month drill (same basis as the table) ── */
 /* A booking's money as month pieces, on either basis — mirrors the Worker's
    pieceDates(): booked = one piece on the Booking Date; stay = one piece per

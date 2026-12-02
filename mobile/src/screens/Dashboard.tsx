@@ -4,10 +4,10 @@ import { C, F, G, inr, groupINR } from '../theme';
 import { CountUp, Glass, Rise } from '../motion';
 import HeelsArt from '../intro/HeelsArt';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useStore, rangeText, RangeSel } from '../store';
+import { useStore, rangeDates, rangeText, RangeSel } from '../store';
 import {
   computeCash, computeMonthDrill, computePayback, computeRepeatByMonth, computeSavings,
-  Payback, Savings,
+  expenseLines, Payback, Savings,
 } from '../logic';
 import {
   Btn, H4, Hint, KpiCard, KpiH, Panel, PanelTitle, Pill, STable, Sheet, SumLine, useToast, Cell,
@@ -525,6 +525,10 @@ function TypeTable({ obj, totalRow }: { obj: any; totalRow?: Cell[] }) {
   );
 }
 
+/* How many expense lines the drill lists in full. A bottom sheet is not a
+   ledger, and these rows are not virtualised: past this the longest tail is
+   summed into a single row rather than rendered. */
+const EXP_LINE_CAP = 150;
 /* ── the drill-down bottom sheet, ported from openDrill/openMonthDrill ── */
 function DrillSheet({ drill, onClose, cash, sav, pb }: { drill: Drill; onClose: () => void; cash: any; sav: Savings; pb: Payback }) {
   const s = useStore();
@@ -564,6 +568,33 @@ function DrillSheet({ drill, onClose, cash, sav, pb }: { drill: Drill; onClose: 
       const e = d.expenses || {};
       const ec = d.expenseByCategory || {};
       const cks = Object.keys(ec).sort((a, b) => ec[b] - ec[a]);
+      /* The charges themselves, under the breakdown they add up to: a category
+         row says ₹10,255 went on Other and never what Other was. They are read
+         from the expense log the app already holds (see expenseLines), and only
+         when the server actually sent the expense figures — without
+         metric.expenses it nulls them, leaving cks empty, and the log block is
+         not rights-scoped, so reading it regardless would hand back exactly
+         what redactDashboard() just withheld. */
+      const rg = rangeDates(s.rangeSel, s.rFrom, s.rTo);
+      const lines = cks.length ? expenseLines(s.logs?.expenses || null, s.filter, rg.from, rg.to) : [];
+      const cnt: Record<string, number> = {};
+      let lineTot = 0;
+      lines.forEach((x) => { cnt[x.category] = (cnt[x.category] || 0) + 1; lineTot += x.amt; });
+      /* Grouped in the same order as the breakdown above, so a category's rows
+         sit together — until there are more than a sheet can usefully scroll,
+         when the largest lead and the tail collapses into one line that keeps
+         the table adding up. */
+      const long = lines.length > EXP_LINE_CAP;
+      const ord: Record<string, number> = {};
+      cks.forEach((c, i) => { ord[c] = i; });
+      lines.sort((a, b) => (long ? 0 : (ord[a.category] ?? 99) - (ord[b.category] ?? 99)) || b.amt - a.amt);
+      const shown = long ? lines.slice(0, EXP_LINE_CAP) : lines;
+      const rest = lines.slice(shown.length);
+      const restAmt = rest.reduce((t, x) => t + x.amt, 0);
+      /* The lines come from the log, the figure above from the Report call. If
+         one is older than the other they will not agree, and saying so is
+         better than a table that silently misses a charge. */
+      const adrift = lines.length > 0 && Math.abs(lineTot - (e.total || 0)) >= 1;
       title = 'Total Expense'; value = inr(k.totalExp);
       body = (
         <>
@@ -573,7 +604,31 @@ function DrillSheet({ drill, onClose, cash, sav, pb }: { drill: Drill; onClose: 
           <SumLine label="Operating" amt={e.operating || 0} />
           <SumLine label="Total Expense" amt={e.total || 0} tot />
           <H4>By category</H4>
-          {cks.length ? cks.map((c) => <SumLine key={c} label={c} amt={ec[c]} />) : <Text style={st.empty}>No data.</Text>}
+          {cks.length
+            ? cks.map((c) => <SumLine key={c} label={c + (cnt[c] ? ' (' + cnt[c] + ')' : '')} amt={ec[c]} />)
+            : <Text style={st.empty}>No data.</Text>}
+          {lines.length > 0 && (
+            <>
+              <H4>{'Line items (' + lines.length + ')'}</H4>
+              <STable
+                headers={[{ t: 'Date' }, { t: 'Item' }, { t: 'Category' }, { t: 'Amount', num: true }]}
+                rows={[
+                  ...shown.map((x) => [
+                    { v: x.date, nowrap: true }, { v: x.item }, { v: x.category }, { v: inr(x.amt), num: true },
+                  ] as Cell[]),
+                  ...(rest.length
+                    ? [[{ v: '—' }, { v: rest.length + ' smaller charges' }, { v: '' }, { v: inr(restAmt), num: true }] as Cell[]]
+                    : []),
+                ]}
+                totalRow={[{ v: 'Total' }, { v: '' }, { v: '' }, { v: inr(lineTot), num: true }]}
+              />
+              <Hint>
+                {'Every charge behind the figure above: the same rows, on the same Property filter and Range. '
+                  + 'Deposits are not among them — they are not an expense.'}
+              </Hint>
+              {adrift && <Hint>These lines come from the log, which is older than the figures above. Refresh the Report.</Hint>}
+            </>
+          )}
         </>
       );
     } else if (metric === 'pnl') {
