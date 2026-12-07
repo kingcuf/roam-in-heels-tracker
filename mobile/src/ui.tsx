@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { C, F, G, inr } from './theme';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { CountUp, Glass, GoldFill, Tilt3D } from './motion';
+import { CountUp, Glass, GoldFill, GreenFill, Tilt3D } from './motion';
 
 const APressable = Reanimated.createAnimatedComponent(Pressable);
 const SPRING = { damping: 16, stiffness: 200, mass: 0.6 };
@@ -174,13 +174,14 @@ export function KpiCard({ kind, label, value, onPress }: { kind: 'rev' | 'exp' |
 
 /* ── Buttons ── */
 export function Btn({ title, onPress, kind = 'primary', disabled, style }: {
-  title: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger' | 'mini'; disabled?: boolean; style?: any;
+  title: string; onPress?: () => void; kind?: 'primary' | 'wa' | 'ghost' | 'danger' | 'mini'; disabled?: boolean; style?: any;
 }) {
   const sc = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   const base: any[] = [st.btn];
   const txt: any[] = [{ fontFamily: F.bold, fontSize: 14 }];
   if (kind === 'primary') { base.push(st.btnPrimary); txt.push({ color: '#fff', letterSpacing: 0.2 }); }
+  if (kind === 'wa') { base.push(st.btnWa); txt.push({ color: '#fff', letterSpacing: 0.2 }); }
   if (kind === 'ghost') { base.push(st.btnGhost); txt.push({ color: C.bark }); }
   if (kind === 'danger') { base.push({ backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: C.red }); txt.push({ color: C.red }); }
   if (kind === 'mini') { base.push(st.btnGhost, { paddingVertical: 5, paddingHorizontal: 12, borderRadius: 10 }); txt.push({ color: C.blue2, fontSize: 12 }); }
@@ -192,6 +193,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, style }: {
       onPressOut={() => { sc.value = withSpring(1, SPRING); }}
     >
       {kind === 'primary' ? <GoldFill radius={999} /> : null}
+      {kind === 'wa' ? <GreenFill radius={999} /> : null}
       <Text style={txt}>{title}</Text>
     </APressable>
   );
@@ -538,6 +540,10 @@ const st = StyleSheet.create({
   btn: { paddingVertical: 13, paddingHorizontal: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   btnPrimary: {
     shadowColor: G.gold3, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
+    overflow: 'visible',
+  },
+  btnWa: {
+    shadowColor: G.wa3, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
     overflow: 'visible',
   },
   btnGhost: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: G.glassLine },

@@ -272,6 +272,16 @@ export function GoldFill({ style, radius = 999 }: { style?: StyleProp<ViewStyle>
   );
 }
 
+/* The same fill in WhatsApp green, for the one action that opens WhatsApp. */
+export function GreenFill({ style, radius = 999 }: { style?: StyleProp<ViewStyle>; radius?: number }) {
+  return (
+    <LinearGradient
+      colors={[G.wa1, G.wa2, G.wa3]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]}
+    />
+  );
+}
+
 const st = StyleSheet.create({
   glassShadow: {
     shadowColor: G.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },

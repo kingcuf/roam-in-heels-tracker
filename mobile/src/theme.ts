@@ -70,4 +70,9 @@ export const G = {
   gold1: '#E9B96E',
   gold2: '#B98036',
   gold3: '#7A5220',
+  /* WhatsApp green, matching the send buttons in messages.tsx (#2F7D57) —
+     the sending action is green everywhere, gold stays for everything else. */
+  wa1: '#4CA97A',
+  wa2: '#2F7D57',
+  wa3: '#1D5A3C',
 };

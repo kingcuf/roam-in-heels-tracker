@@ -581,7 +581,7 @@ function GuestRow({ g, send, onSend, onUndo }: {
             <Btn kind="mini" title="Again" onPress={onSend} />
           </View>
         ) : (
-          <Btn title="WhatsApp" onPress={onSend} style={{ paddingHorizontal: 16 }} />
+          <Btn kind="wa" title="WhatsApp" onPress={onSend} style={{ paddingHorizontal: 16 }} />
         )}
       </View>
     </Glass>
