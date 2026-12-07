@@ -183,6 +183,18 @@ export function MailIcon({ active, size = 24 }: IconProps) {
   );
 }
 
+/* Campaigns: a message going out — a paper plane over its trail */
+export function CampaignIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M20.6 4.2 3.9 10.4c-.7.3-.7 1.3 0 1.5l6.2 2.1 2.1 6.2c.2.7 1.2.7 1.5 0L20.6 4.2Z"
+        fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} strokeLinejoin="round" />
+      <Path d="M20.6 4.2 10.1 14" stroke={active ? TEAL_LIGHT : c} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /* Channels: where the booking came from — three sources feeding one bar */
 export function ChannelsIcon({ active, size = 24 }: IconProps) {
   const c = active ? TEAL : INACTIVE;
@@ -247,7 +259,7 @@ export function TemplateIcon({ active, size = 24 }: IconProps) {
 export const TAB_ICONS = {
   action: ActionIcon, cal: CalendarIcon, dash: DashboardIcon, add: AddIcon, team: TeamIcon,
   logs: LogsIcon, inv: InventoryIcon,
-  enq: MailIcon, chan: ChannelsIcon, price: PriceIcon,
+  camp: CampaignIcon, enq: MailIcon, chan: ChannelsIcon, price: PriceIcon,
   social: SocialIcon, photo: PhotoIcon, tpl: TemplateIcon,
 };
 

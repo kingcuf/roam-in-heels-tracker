@@ -14,9 +14,10 @@ import { Backdrop, Glass, TabStage } from './src/motion';
 import { ToastProvider, ConfirmHost, Loader, Segmented, Sheet, Btn } from './src/ui';
 import { StoreProvider, useStore, Tab, AddSeg, ConSeg, MktSeg } from './src/store';
 import { TAB_ICONS } from './src/icons';
-import { CON_SECTIONS, MKT_SECTIONS, OPS_TABS, STUDIOS } from './src/studios';
+import { CON_SECTIONS, MKT_SECTIONS, MKT_TABS, OPS_TABS, STUDIOS } from './src/studios';
 import StudioHome from './src/screens/StudioHome';
 import ShellStudio from './src/screens/ShellStudio';
+import CampaignStudio from './src/screens/CampaignStudio';
 import { AIAnalyst } from './src/AIAnalyst';
 import Login from './src/screens/Login';
 import ActionScreen from './src/screens/ActionScreen';
@@ -281,7 +282,7 @@ function Root() {
         }
       : s.studio === 'marketing'
         ? {
-            items: MKT_SECTIONS.map((x) => ({ key: x.key as string, label: x.label, Icon: TAB_ICONS[x.key] })),
+            items: MKT_TABS.map((x) => ({ key: x.key as string, label: x.label, Icon: TAB_ICONS[x.key] })),
             active: s.mktSeg as string,
             onTab: (k) => s.setMktSeg(k as MktSeg),
           }
@@ -372,8 +373,16 @@ function Root() {
 
         <TabStage active={s.studio === 'analytics'}><Dashboard /></TabStage>
 
+        {/* Marketing: Campaigns is real, the other three are still shells.
+            Both panes stay mounted, so a half-written campaign survives a
+            glance at Pricing — the same rule the Operations tabs follow. */}
         <TabStage active={s.studio === 'marketing'}>
-          <ShellStudio sections={MKT_SECTIONS} active={s.mktSeg} />
+          <View style={{ flex: 1 }}>
+            <View style={[{ flex: 1 }, s.mktSeg !== 'camp' && st.hidden]}><CampaignStudio /></View>
+            <View style={[{ flex: 1 }, s.mktSeg === 'camp' && st.hidden]}>
+              <ShellStudio sections={MKT_SECTIONS} active={s.mktSeg} />
+            </View>
+          </View>
         </TabStage>
         <TabStage active={s.studio === 'content'}>
           <ShellStudio sections={CON_SECTIONS} active={s.conSeg} />

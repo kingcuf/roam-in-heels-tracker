@@ -31,7 +31,7 @@ export const TAB_STUDIO: Record<Tab, Studio> = {
 /* Marketing and Content are shells: their sections are named and navigable,
    and each says what it will hold. Nothing is faked — where the work already
    exists elsewhere in the app, the section opens the real thing. */
-export type MktSeg = 'enq' | 'chan' | 'price';
+export type MktSeg = 'camp' | 'enq' | 'chan' | 'price';
 export type ConSeg = 'social' | 'photo' | 'tpl';
 export type AddSeg = 'book' | 'exp' | 'sav' | 'prop' | 'inv' | 'msg' | 'host';
 // Retained: identifies which log a pending edit came from, and which log block
@@ -317,7 +317,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tickets, setTickets] = useState<Tickets | null>(null);
   const [studio, setStudio] = useState<Studio | null>(null);
   const [tab, setTabRaw] = useState<Tab>('action');
-  const [mktSeg, setMktSeg] = useState<MktSeg>('enq');
+  const [mktSeg, setMktSeg] = useState<MktSeg>('camp');
   const [conSeg, setConSeg] = useState<ConSeg>('social');
   const [aiOpen, setAiOpen] = useState(false);
   const [actionPage, setActionPage] = useState<string | null>(null);
@@ -621,7 +621,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setNewDraft(null); setLastSubmit(null); setFocusTicket(null);
     setIdMap(null); setIdTarget(null); setBookingPage(null); setGallery(null); setInv(null); setInvTarget(null);
     setStudio(null); setTabRaw('action'); setAddSeg('book'); setLogSeg('blog');
-    setMktSeg('enq'); setConSeg('social'); setAiOpen(false); setActionPage(null);
+    setMktSeg('camp'); setConSeg('social'); setAiOpen(false); setActionPage(null);
     authStore.deleteItemAsync(AUTH_KEY).catch(() => {});
     authStore.deleteItemAsync(PIN_KEY).catch(() => {});
     clearSnaps();

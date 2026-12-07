@@ -24,6 +24,8 @@ import { rewriteHostMessage } from './aimsg.js';
 import { usageSummary, setBudget, testAlert } from './aibudget.js';
 import { hostsData, saveHost, removeHost, saveHostUnit, removeHostUnit, checkHostDeal, writeHostDeal, deleteHostDeal, addHostPayment, removeHostPayment, quickAddHost } from './hosts.js';
 import { photosData, uploadPropertyPhoto, deletePropertyPhoto, deletePropertyPhotos, albumPage, albumImage } from './photos.js';
+import { listCampaigns, saveCampaign, removeCampaign, uploadCampaignImage, deleteCampaignImage,
+         logCampaignSend, unlogCampaignSend } from './campaigns.js';
 import { clientIp, throttleCheck, recordFail, clearFails } from './throttle.js';
 import { uploadAvatar, deleteAvatar, getAvatar, avatarAt, avatarMap } from './avatars.js';
 import { idStatus, idDocs, listAttachments, uploadAttachment, getAttachment, deleteAttachment, sweepExpiredIds, AttachError, deleteBookingAttachments, copyGuestIds, messageImages, uploadMessageImage, deleteMessageImage } from './attachments.js';
@@ -249,6 +251,10 @@ const worker = {
         const form = await request.formData();
         return reply(p, await uploadMessageImage(env, me, Number(form.get('id') || p.id), form.get('file')));
       }
+      if (request.method === 'POST' && p.action === 'uploadCampaignImage') {
+        const form = await request.formData();
+        return reply(p, await uploadCampaignImage(env, me, Number(form.get('id') || p.id), form.get('file')));
+      }
       if (request.method === 'POST' && p.action === 'uploadPropertyPhoto') {
         const form = await request.formData();
         return reply(p, await uploadPropertyPhoto(env, me, String(form.get('property') || p.property || ''), form.get('file')));
@@ -312,6 +318,13 @@ const worker = {
         case 'removeTemplate':      out = await removeTemplate(env, me, payload); break;
         case 'setPropertyFacts':    out = await setPropertyFacts(env, me, payload); break;
         case 'logMessageSend':      out = await logMessageSend(env, me, row, payload); break;
+        /* Campaigns — a message sent by hand to past guests (src/campaigns.js). */
+        case 'campaigns':           out = await listCampaigns(env); break;
+        case 'saveCampaign':        out = await saveCampaign(env, me, payload); break;
+        case 'removeCampaign':      out = await removeCampaign(env, me, payload); break;
+        case 'deleteCampaignImage': out = await deleteCampaignImage(env, me, payload.id === undefined ? p.id : payload.id); break;
+        case 'logCampaignSend':     out = await logCampaignSend(env, me, payload); break;
+        case 'unlogCampaignSend':   out = await unlogCampaignSend(env, me, payload); break;
         case 'setTarget':      out = await setTarget(env, me, payload); break;
         case 'properties':     out = await getProperties(env, pin); break;
         case 'addBooking':     out = await addBooking(env, pin, payload); break;

@@ -285,7 +285,10 @@ type FactRow = { key: string; label: string; value: string; custom?: boolean };
 /* Web: fetch a message's photos as Files once the card opens, so the share
    sheet can be called straight from the tap (browsers refuse navigator.share
    after a slow await). null while loading. */
-function usePhotoFiles(images: MessageImage[], pin: string): File[] | null {
+/* Fetches a message's photos as real File objects so the browser's share
+   sheet can hand them to WhatsApp. Exported for the campaign studio, which
+   sends the same way. */
+export function usePhotoFiles(images: MessageImage[], pin: string): File[] | null {
   const [files, setFiles] = useState<File[] | null>(null);
   const key = images.map((i) => i.id).join(',');
   useEffect(() => {

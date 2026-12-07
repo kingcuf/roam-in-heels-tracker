@@ -40,8 +40,8 @@ export const STUDIOS: Record<Studio, StudioMeta> = {
     key: 'marketing',
     name: 'Marketing Studio',
     short: 'Marketing',
-    blurb: 'Where demand comes from — enquiries, channels and rates.',
-    shell: true,
+    blurb: 'Where demand comes from — campaigns, enquiries, channels and rates.',
+    shell: false,
   },
   content: {
     key: 'content',
@@ -61,6 +61,16 @@ export const OPS_TABS: { key: Tab; label: string }[] = [
   { key: 'cal', label: 'Calendar' },
   { key: 'add', label: 'Add' },
   { key: 'team', label: 'Team' },
+];
+
+/* The Marketing tab bar. Campaigns is the one room with work behind it; the
+   other three are the shells below. Listed separately from MKT_SECTIONS
+   because a built section has no `plan` to state and no shell to render. */
+export const MKT_TABS: { key: MktSeg; label: string }[] = [
+  { key: 'camp', label: 'Campaigns' },
+  { key: 'enq', label: 'Enquiries' },
+  { key: 'chan', label: 'Channels' },
+  { key: 'price', label: 'Pricing' },
 ];
 
 export type ShellSection<K extends string> = {

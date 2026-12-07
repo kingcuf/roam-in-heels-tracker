@@ -98,6 +98,13 @@ export const OPEN_ACTIONS = new Set([
   'addChecklistItem', 'removeChecklistItem',
   /* Admin-only, checked in the handlers (as property checklist steps are). */
   'saveTemplate', 'removeTemplate', 'setPropertyFacts',
+  /* Campaigns (src/campaigns.js). Reading one, and ticking a guest off its
+     list, is open to anyone signed in — the list is built from the book,
+     which a signed-in user can already read. Writing one is Admin, checked
+     in the handlers. If a role that must not read the book is added, gate
+     these the way `logs` is gated at that point. */
+  'campaigns', 'logCampaignSend', 'unlogCampaignSend',
+  'saveCampaign', 'removeCampaign', 'uploadCampaignImage', 'deleteCampaignImage',
   /* Sending a message is open to whoever can see the booking (the logs). */
   'logMessageSend', 'uploadMessageImage', 'deleteMessageImage', 'uploadPropertyPhoto', 'deletePropertyPhoto',
   'saveHost', 'removeHost', 'saveHostUnit', 'removeHostUnit', 'addHostPayment', 'removeHostPayment', 'quickAddHost',

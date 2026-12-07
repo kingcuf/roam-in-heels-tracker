@@ -261,6 +261,29 @@ export const api = {
     return postForm(u, fd, 60000);
   },
   deleteMessageImage: (pin: string, id: number) => call('deleteMessageImage', { pin, id }),
+
+  /* Campaigns: one message, sent by hand to past guests. The recipient list is
+     not stored server-side — it is built from the booking log — so these calls
+     only carry the message and the record of who has been written to. */
+  campaigns: (pin: string) => call('campaigns', { pin }) as Promise<{ ok: boolean; campaigns: any[] }>,
+  saveCampaign: (pin: string, d: { id?: number; title: string; body: string; status?: string }) =>
+    call('saveCampaign', { pin, payload: d }) as Promise<{ ok: boolean; message: string; id: number }>,
+  removeCampaign: (pin: string, id: number) => call('removeCampaign', { pin, payload: { id } }),
+  deleteCampaignImage: (pin: string, id: number) => call('deleteCampaignImage', { pin, payload: { id } }),
+  logCampaignSend: (pin: string, campaign: number, name: string, phone: string) =>
+    call('logCampaignSend', { pin, payload: { campaign, name, phone } }) as Promise<{ ok: boolean; at: string; by: string }>,
+  unlogCampaignSend: (pin: string, campaign: number, name: string) =>
+    call('unlogCampaignSend', { pin, payload: { campaign, name } }),
+  /* Web photos are scaled to 1600 px JPEG first, as unit photos are: a phone
+     camera original is 4–8 MB and a guest only needs to see it. */
+  uploadCampaignImage: async (pin: string, id: number, file: { uri: string; name: string; mimeType: string }) => {
+    const fd = new FormData();
+    fd.append('id', String(id));
+    if (Platform.OS === 'web') fd.append('file', await fitJpeg(file.uri, 1600), (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg');
+    else fd.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as any);
+    const u = API_URL + '?action=uploadCampaignImage&pin=' + encodeURIComponent(pin) + userQs();
+    return postForm(u, fd, 90000);
+  },
   /* Unit photo albums (Admin to change). Web photos are scaled to 1600 px JPEG
      first: a phone camera original is 4–8 MB and the guest only needs a view. */
   uploadPropertyPhoto: async (pin: string, property: string, file: { uri: string; name: string; mimeType: string }) => {
