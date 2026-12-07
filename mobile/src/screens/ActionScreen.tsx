@@ -136,6 +136,13 @@ export default function ActionScreen() {
 
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: true }); }, [s.retapSig]);
   useEffect(() => { if (s.retapSig) setPage(null); }, [s.retapSig]);
+  /* Marketing → Enquiries opens the real queue, which is one of this screen's
+     own pages. The request is consumed once, so a later Back stays back. */
+  useEffect(() => {
+    if (!s.actionPage) return;
+    setPage(s.actionPage as SectionKey);
+    s.clearActionPage();
+  }, [s.actionPage]);
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [page]);
   useEffect(() => {
     if (!page) return;

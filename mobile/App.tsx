@@ -12,8 +12,12 @@ import { C, F, G } from './src/theme';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Backdrop, Glass, TabStage } from './src/motion';
 import { ToastProvider, ConfirmHost, Loader, Segmented, Sheet, Btn } from './src/ui';
-import { StoreProvider, useStore, Tab, AddSeg } from './src/store';
+import { StoreProvider, useStore, Tab, AddSeg, ConSeg, MktSeg } from './src/store';
 import { TAB_ICONS } from './src/icons';
+import { CON_SECTIONS, MKT_SECTIONS, OPS_TABS, STUDIOS } from './src/studios';
+import StudioHome from './src/screens/StudioHome';
+import ShellStudio from './src/screens/ShellStudio';
+import { AIAnalyst } from './src/AIAnalyst';
 import Login from './src/screens/Login';
 import ActionScreen from './src/screens/ActionScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
@@ -57,15 +61,11 @@ input[type=date], input[type=time], input[type=date]::-webkit-datetime-edit, inp
   document.head.appendChild(css);
 }
 
-// Action is the default landing tab: the app opens on what needs doing.
-// Each tab only renders if the signed-in role's rights allow it (store.tabs).
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'action', label: 'Action' },
-  { key: 'cal', label: 'Calendar' },
-  { key: 'dash', label: 'Report' },
-  { key: 'add', label: 'Add' },
-  { key: 'team', label: 'Team' },
-];
+/* The tabs no longer sit in one flat bar. Each studio owns its own, and the
+   tables live in src/studios.ts — Operations keeps the four it always had,
+   Analytics is a single screen, and the two shells name their sections.
+   Which of a studio's tabs render still depends on the role's rights
+   (store.tabs); which studios appear is store.studios. */
 
 /* Add = Booking | Expense | Saving | Property | Inventory.
    Each segment pairs its form with that record's log directly beneath, which is
@@ -260,55 +260,143 @@ function Root() {
     (s.tickets?.review || []).filter((x) => x.status === 'pending').length +
     (s.tickets?.mine || []).filter((x) => x.status === 'open').length;
 
+  const home = s.studio === null;
+  const meta = s.studio ? STUDIOS[s.studio] : null;
+  /* An Action queue page brings its own back bar, so the studio header would
+     be a second back button stacked on the first. */
+  const deep = s.studio === 'ops' && s.tab === 'action' && s.actionDeep;
+  /* A role with one studio cannot go anywhere else: no "‹ Studios". */
+  const canGoHome = s.studios.length > 1;
+
+  /* The bar at the foot of the open studio. Analytics has none — the Report is
+     the whole room, and a dense financial screen is better off with the
+     height; its Ask AI lives in the header instead. */
+  const bar: null | { items: BarItem[]; active: string; onTab: (k: string) => void } =
+    s.studio === 'ops'
+      ? {
+          items: OPS_TABS.filter((t) => s.tabs.includes(t.key))
+            .map((t) => ({ key: t.key as string, label: t.label, Icon: TAB_ICONS[t.key] })),
+          active: s.tab as string,
+          onTab: (k) => onTab(k as Tab),
+        }
+      : s.studio === 'marketing'
+        ? {
+            items: MKT_SECTIONS.map((x) => ({ key: x.key as string, label: x.label, Icon: TAB_ICONS[x.key] })),
+            active: s.mktSeg as string,
+            onTab: (k) => s.setMktSeg(k as MktSeg),
+          }
+        : s.studio === 'content'
+          ? {
+              items: CON_SECTIONS.map((x) => ({ key: x.key as string, label: x.label, Icon: TAB_ICONS[x.key] })),
+              active: s.conSeg as string,
+              onTab: (k) => s.setConSeg(k as ConSeg),
+            }
+          : null;
+
+  const photosBtn = (
+    <TouchableOpacity style={st.hdrPill} onPress={() => s.openGallery('')} activeOpacity={0.7} accessibilityLabel="Unit photos">
+      <Text style={st.hdrPillT}>Photos</Text>
+    </TouchableOpacity>
+  );
+  const refreshBtn = (
+    <TouchableOpacity style={st.refresh} onPress={() => s.refresh()} activeOpacity={0.7} accessibilityLabel="Refresh">
+      <Text style={{ color: '#fff', fontFamily: F.bold, fontSize: 15 }}>↻</Text>
+    </TouchableOpacity>
+  );
+
   return (
     <View style={[st.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <Backdrop />
-      {/* The brand header belongs to the home (Action) tab only; the other
-          tabs give that height to their own content. Sign out lives in
-          Team → Account. */}
-      {s.tab === 'action' && !s.actionDeep && <Glass style={st.header} radius={26} strong>
-        <View style={st.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-            {/* Your own photo once you have one; the brand mark until then. */}
-            <Image
-              source={s.me?.avatarAt ? { uri: api.avatarUrl(s.pin, s.me.id, s.me.avatarAt) } : require('./assets/logo.png')}
-              style={st.logo}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={st.title} numberOfLines={1}>Roam in Heels</Text>
-            </View>
-          </View>
-          {/* Unit photos, one tap from home: "send me pictures of 3028". */}
-          <TouchableOpacity style={st.photosBtn} onPress={() => s.openGallery('')} activeOpacity={0.7} accessibilityLabel="Unit photos">
-            <Text style={st.photosBtnT}>Photos</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={st.refresh} onPress={() => s.refresh()} activeOpacity={0.7} accessibilityLabel="Refresh">
-            <Text style={{ color: '#fff', fontFamily: F.bold, fontSize: 15 }}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </Glass>}
 
-      {/* all containers stay mounted so drafts survive tab switches */}
+      {/* The brand header belongs to the hub. Inside a studio it gives way to
+          that studio's own bar — the way back out, and the studio's name, so
+          you always know which room you are standing in. */}
+      {home ? (
+        <Glass style={st.header} radius={26} strong>
+          <View style={st.headerRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              {/* Your own photo once you have one; the brand mark until then. */}
+              <Image
+                source={s.me?.avatarAt ? { uri: api.avatarUrl(s.pin, s.me.id, s.me.avatarAt) } : require('./assets/logo.png')}
+                style={st.logo}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={st.title} numberOfLines={1}>Roam in Heels</Text>
+              </View>
+            </View>
+            {/* Unit photos, one tap from the hub: "send me pictures of 3028". */}
+            {photosBtn}
+            {refreshBtn}
+          </View>
+        </Glass>
+      ) : deep ? null : (
+        <Glass style={st.header} radius={26} strong>
+          <View style={st.headerRow}>
+            {canGoHome ? (
+              <TouchableOpacity onPress={() => s.goHome()} style={st.homeBtn} activeOpacity={0.7} hitSlop={8} accessibilityLabel="All studios">
+                <Text style={st.homeChev}>‹</Text>
+                <Text style={st.homeTxt}>Studios</Text>
+              </TouchableOpacity>
+            ) : null}
+            <View style={{ flex: 1, marginLeft: canGoHome ? 10 : 0 }}>
+              <Text style={st.studioName} numberOfLines={1}>{meta?.short}</Text>
+              <Text style={st.studioKick} numberOfLines={1}>Studio</Text>
+            </View>
+            {s.studio === 'analytics' ? (
+              <TouchableOpacity style={st.hdrPill} onPress={() => s.setAiOpen(true)} activeOpacity={0.7} accessibilityLabel="Ask AI">
+                <Text style={st.hdrPillT}>Ask AI</Text>
+              </TouchableOpacity>
+            ) : s.studio === 'ops' ? photosBtn : null}
+            {meta?.shell ? null : refreshBtn}
+          </View>
+        </Glass>
+      )}
+
+      {/* Every studio, and every container inside Operations, stays mounted:
+          a typed draft has to survive both a tab switch and a walk out to the
+          hub and back. */}
       <View style={{ flex: 1 }}>
-        <TabStage active={s.tab === 'action'}><ActionScreen /></TabStage>
-        <TabStage active={s.tab === 'cal'}><CalendarScreen /></TabStage>
-        <TabStage active={s.tab === 'dash'}><Dashboard /></TabStage>
-        {s.tabs.includes('add') && <TabStage active={s.tab === 'add'}><AddContainer /></TabStage>}
-        <TabStage active={s.tab === 'team'}><TeamScreen /></TabStage>
+        <TabStage active={home}><StudioHome /></TabStage>
+
+        <TabStage active={s.studio === 'ops'}>
+          <View style={{ flex: 1 }}>
+            <View style={[{ flex: 1 }, s.tab !== 'action' && st.hidden]}><ActionScreen /></View>
+            <View style={[{ flex: 1 }, s.tab !== 'cal' && st.hidden]}><CalendarScreen /></View>
+            {s.tabs.includes('add') && (
+              <View style={[{ flex: 1 }, s.tab !== 'add' && st.hidden]}><AddContainer /></View>
+            )}
+            <View style={[{ flex: 1 }, s.tab !== 'team' && st.hidden]}><TeamScreen /></View>
+          </View>
+        </TabStage>
+
+        <TabStage active={s.studio === 'analytics'}><Dashboard /></TabStage>
+
+        <TabStage active={s.studio === 'marketing'}>
+          <ShellStudio sections={MKT_SECTIONS} active={s.mktSeg} />
+        </TabStage>
+        <TabStage active={s.studio === 'content'}>
+          <ShellStudio sections={CON_SECTIONS} active={s.conSeg} />
+        </TabStage>
       </View>
 
-      <TabBar
-        tabs={TABS.filter((t) => s.tabs.includes(t.key))}
-        active={s.tab} onTab={onTab} badge={teamBadge} bottom={Math.max(insets.bottom, 10)}
-      />
-
+      {bar ? (
+        <TabBar
+          items={bar.items} active={bar.active} onTab={bar.onTab}
+          badge={{ team: teamBadge }} bottom={Math.max(insets.bottom, 10)}
+        />
+      ) : (
+        <View style={{ height: Math.max(insets.bottom, 10) }} />
+      )}
 
       {/* full-screen booking page, over the tabs and the tab bar */}
       <BookingPage />
       <UnitGallery />
       {/* guest-ID upload, opened from the Action tab's IDs pending list */}
       <IdSheet />
+      {/* The AI analyst. It belongs to Analytics but is rendered here, above
+          everything, because it is a full-screen overlay. */}
+      <AIAnalyst visible={s.aiOpen} onClose={() => s.setAiOpen(false)} />
       <Loader visible={s.busy} />
     </View>
   );
@@ -363,13 +451,19 @@ function useWebKeyboard() {
   return open;
 }
 
+/* One item in a studio's bar. The bar is shared by all three studios that
+   have one, so it takes its icon with it rather than looking one up by a key
+   it would have to know about. */
+export type BarItem = { key: string; label: string; Icon: React.ComponentType<{ active: boolean; size?: number }> };
+
 /* Floating glass pill with a sliding gold highlight under the active tab. */
-function TabBar({ tabs, active, onTab, badge, bottom }: {
-  tabs: { key: Tab; label: string }[]; active: Tab; onTab: (t: Tab) => void; badge: number; bottom: number;
+function TabBar({ items, active, onTab, badge, bottom }: {
+  items: BarItem[]; active: string; onTab: (k: string) => void;
+  badge?: Record<string, number>; bottom: number;
 }) {
   const [w, setW] = React.useState(0);
-  const idx = Math.max(0, tabs.findIndex((t) => t.key === active));
-  const slot = tabs.length ? (w - 12) / tabs.length : 0;
+  const idx = Math.max(0, items.findIndex((t) => t.key === active));
+  const slot = items.length ? (w - 12) / items.length : 0;
   const x = useSharedValue(0);
   React.useEffect(() => { x.value = withSpring(idx * slot, { damping: 17, stiffness: 190, mass: 0.7 }); }, [idx, slot]);
   const hl = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -384,15 +478,16 @@ function TabBar({ tabs, active, onTab, badge, bottom }: {
       <Glass radius={30} strong>
         <View style={st.tabbar} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
           {w > 0 ? <Animated.View style={[st.tabHl, { width: slot }, hl]} /> : null}
-          {tabs.map((t) => {
+          {items.map((t) => {
             const on = active === t.key;
-            const Icon = TAB_ICONS[t.key];
+            const Icon = t.Icon;
+            const n = badge?.[t.key] || 0;
             return (
               <TouchableOpacity key={t.key} style={st.tab} onPress={() => onTab(t.key)} activeOpacity={0.7}>
                 <View>
                   <Icon active={on} size={t.key === 'add' ? 26 : 23} />
-                  {t.key === 'team' && badge > 0 ? (
-                    <View style={st.badge}><Text style={st.badgeTxt}>{badge > 9 ? '9+' : badge}</Text></View>
+                  {n > 0 ? (
+                    <View style={st.badge}><Text style={st.badgeTxt}>{n > 9 ? '9+' : n}</Text></View>
                   ) : null}
                 </View>
                 <Text style={[st.tabLbl, on && { color: C.ink, fontFamily: F.bold }]}>{t.label}</Text>
@@ -442,8 +537,21 @@ export default function App() {
 }
 
 const st = StyleSheet.create({
-  photosBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: C.line, marginRight: 8 },
-  photosBtnT: { fontFamily: F.bold, fontSize: 12.5, color: C.ink },
+  hdrPill: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: C.line, marginRight: 8 },
+  hdrPillT: { fontFamily: F.bold, fontSize: 12.5, color: C.ink },
+  /* The way out of a studio, and the studio's name. */
+  homeBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
+    paddingVertical: 8, paddingLeft: 10, paddingRight: 13,
+    backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: C.line,
+  },
+  homeChev: { fontFamily: F.bold, fontSize: 16, color: C.ink, marginTop: -2 },
+  homeTxt: { fontFamily: F.bold, fontSize: 12.5, color: C.ink },
+  studioName: { fontFamily: F.xbold, fontSize: 17, color: C.ink, letterSpacing: -0.4 },
+  studioKick: {
+    fontFamily: F.bold, fontSize: 9.5, letterSpacing: 1.3, textTransform: 'uppercase',
+    color: C.muted, marginTop: 1,
+  },
   setupBack: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
   hubH: { fontFamily: F.xbold, fontSize: 22, color: C.ink, letterSpacing: -0.5, marginTop: 4 },
   hubSub: { fontFamily: F.med, fontSize: 13, color: C.bark, lineHeight: 19, marginBottom: 4 },

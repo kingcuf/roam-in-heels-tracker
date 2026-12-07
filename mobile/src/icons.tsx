@@ -4,6 +4,7 @@ import Svg, { Rect, Path, Circle, Line } from 'react-native-svg';
 const INACTIVE = '#A8A7AE';
 const TEAL = '#16161A';
 const TEAL_LIGHT = '#E3A857';
+const G_WHITE = '#FFFFFF';
 
 type IconProps = { active: boolean; size?: number };
 
@@ -169,7 +170,138 @@ export function TeamIcon({ active, size = 24 }: IconProps) {
   );
 }
 
+/* ── Marketing studio sections ─────────────────────────────────────────── */
+
+/* Enquiries: an envelope, flap accented when active */
+export function MailIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={2.8} y={5.4} width={18.4} height={13.2} rx={2.6} fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} />
+      <Path d="M3.6 7.6 12 13.4l8.4-5.8" stroke={active ? TEAL_LIGHT : c} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+}
+
+/* Channels: where the booking came from — three sources feeding one bar */
+export function ChannelsIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3.4} y={13.6} width={4.4} height={7} rx={1.4} fill={c} />
+      <Rect x={9.8} y={9.2} width={4.4} height={11.4} rx={1.4} fill={active ? TEAL_LIGHT : c} />
+      <Rect x={16.2} y={4.4} width={4.4} height={16.2} rx={1.4} fill={c} />
+    </Svg>
+  );
+}
+
+/* Pricing: a price tag with its hole */
+export function PriceIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M12.4 2.9h6.1c1.4 0 2.6 1.2 2.6 2.6v6.1c0 .7-.3 1.4-.8 1.9l-6.8 6.8a2.6 2.6 0 0 1-3.7 0l-6.1-6.1a2.6 2.6 0 0 1 0-3.7l6.8-6.8c.5-.5 1.2-.8 1.9-.8Z"
+        fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} strokeLinejoin="round" />
+      <Circle cx={16.9} cy={7.1} r={1.9} fill={active ? TEAL_LIGHT : 'none'} stroke={active ? TEAL_LIGHT : c} strokeWidth={1.8} />
+    </Svg>
+  );
+}
+
+/* ── Content studio sections ───────────────────────────────────────────── */
+
+/* Social: a reel frame with a play mark */
+export function SocialIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={4.2} width={18} height={15.6} rx={4} fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} />
+      <Path d="M10.2 9.1 15.4 12l-5.2 2.9V9.1Z" fill={active ? TEAL_LIGHT : c} />
+    </Svg>
+  );
+}
+
+/* Photos: a picture with a sun and a hill */
+export function PhotoIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={4.6} width={18} height={14.8} rx={3.2} fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} />
+      <Circle cx={8.6} cy={9.6} r={1.9} fill={active ? TEAL_LIGHT : c} />
+      <Path d="M4.4 17.4 10 12l4 3.6 2.6-2.4 3 3.4" stroke={active ? '#FFFFFF' : c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={active ? 0.9 : 1} />
+    </Svg>
+  );
+}
+
+/* Templates: a message bubble over a stacked copy */
+export function TemplateIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={6.6} y={3.2} width={14.2} height={11} rx={3} fill={active ? TEAL_LIGHT : 'none'} stroke={active ? TEAL_LIGHT : c} strokeWidth={1.8} />
+      <Path d="M3.2 8.4c0-1.7 1.3-3 3-3h8.2c1.7 0 3 1.3 3 3v5.4c0 1.7-1.3 3-3 3H9.1l-4 3.3v-3.4a3 3 0 0 1-1.9-2.9V8.4Z"
+        fill={active ? c : G_WHITE} stroke={c} strokeWidth={1.8} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 export const TAB_ICONS = {
   action: ActionIcon, cal: CalendarIcon, dash: DashboardIcon, add: AddIcon, team: TeamIcon,
   logs: LogsIcon, inv: InventoryIcon,
+  enq: MailIcon, chan: ChannelsIcon, price: PriceIcon,
+  social: SocialIcon, photo: PhotoIcon, tpl: TemplateIcon,
+};
+
+/* ── the four studio marks ─────────────────────────────────────────────────
+   Drawn on the home tiles, not in a tab bar, so these take a colour rather
+   than an active flag: the tile owns the accent. */
+type MarkProps = { size?: number; color?: string; accent?: string };
+
+/* Operations: the building we run, with a key line through it */
+export function OpsMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: MarkProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <Path d="M4.5 13.8 16 5l11.5 8.8" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7.2 14.4v10.4c0 1.2 1 2.2 2.2 2.2h13.2c1.2 0 2.2-1 2.2-2.2V14.4" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x={13.2} y={17.6} width={5.6} height={9.4} rx={1.4} fill={accent} />
+    </Svg>
+  );
+}
+
+/* Analytics: a rising line over its axis, with the last point marked */
+export function AnalyticsMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: MarkProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <Path d="M5 5v20.5c0 .8.7 1.5 1.5 1.5H27" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+      <Path d="M9.5 21.5 14.5 15l4.5 3.5L26 9.5" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={26} cy={9.5} r={3.1} fill={accent} />
+    </Svg>
+  );
+}
+
+/* Marketing: a megaphone with its sound carrying */
+export function MarketingMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: MarkProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <Path d="M4.5 13.2 21 7.2v17.6L4.5 18.8a1.6 1.6 0 0 1-1.1-1.5v-2.6c0-.7.5-1.3 1.1-1.5Z"
+        fill={color} stroke={color} strokeWidth={2.2} strokeLinejoin="round" />
+      <Path d="M8.6 18.2v6.2c0 1.1.9 2 2 2h1.2c1.1 0 2-.9 2-2v-4.6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d="M24.8 11.4a7 7 0 0 1 0 9.2M27.8 8a11.4 11.4 0 0 1 0 16" stroke={accent} strokeWidth={2.2} strokeLinecap="round" fill="none" />
+    </Svg>
+  );
+}
+
+/* Content: a camera aperture over a frame — the shoot, not the ledger */
+export function ContentMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: MarkProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <Rect x={3.4} y={7.4} width={25.2} height={19.2} rx={4.4} stroke={color} strokeWidth={2.4} />
+      <Path d="M11.2 7.4l1.9-2.6c.4-.5 1-.8 1.6-.8h2.6c.6 0 1.2.3 1.6.8l1.9 2.6" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={16} cy={17} r={5.4} fill={accent} />
+      <Circle cx={16} cy={17} r={2.1} fill="#FFFFFF" opacity={0.85} />
+    </Svg>
+  );
+}
+
+export const STUDIO_MARKS = {
+  ops: OpsMark, analytics: AnalyticsMark, marketing: MarketingMark, content: ContentMark,
 };

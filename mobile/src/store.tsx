@@ -5,11 +5,34 @@ import { api, setApiUser } from './api';
 import { IdDocMap, IdItem, IdMap, InvData, Logs } from './logic';
 import { useToast } from './ui';
 
-// Container model: Action is the default landing tab; Calendar is the
-// occupancy view; Add holds the five entry segments, each with its own log
-// directly beneath the form; Team holds change requests, users and rights.
-// Which of these a user sees depends on their role's rights.
+// Container model, two levels deep.
+//
+// LEVEL 1 — the studio. The app opens on a hub of four tiles, one per studio:
+// Operations (running the flats), Analytics (the books and the AI analyst),
+// Marketing (demand) and Content (what we publish). A studio is a container:
+// it owns a set of tabs and nothing outside it is mounted on screen.
+//
+// LEVEL 2 — the tab, inside its studio. Action is Operations' landing tab;
+// Calendar is the occupancy view; Add holds the entry segments, each with its
+// own log directly beneath the form; Team holds change requests, users and
+// rights. Report, with Ask AI, is the whole of Analytics.
+//
+// Which studios and which tabs a user sees depends on their role's rights.
+export type Studio = 'ops' | 'analytics' | 'marketing' | 'content';
 export type Tab = 'action' | 'cal' | 'dash' | 'add' | 'team';
+/* Which studio owns each tab. Screens all over the app jump sideways by
+   calling setTab() — the Report's "Total Pending" opens the Action tab, a log
+   row opens the Add form. Deriving the studio from the tab is what keeps every
+   one of those jumps working now that the tabs sit inside studios, instead of
+   landing the user in the right tab of a studio they are not in. */
+export const TAB_STUDIO: Record<Tab, Studio> = {
+  action: 'ops', cal: 'ops', add: 'ops', team: 'ops', dash: 'analytics',
+};
+/* Marketing and Content are shells: their sections are named and navigable,
+   and each says what it will hold. Nothing is faked — where the work already
+   exists elsewhere in the app, the section opens the real thing. */
+export type MktSeg = 'enq' | 'chan' | 'price';
+export type ConSeg = 'social' | 'photo' | 'tpl';
 export type AddSeg = 'book' | 'exp' | 'sav' | 'prop' | 'inv' | 'msg' | 'host';
 // Retained: identifies which log a pending edit came from, and which log block
 // an embedded LogsScreen should render.
@@ -155,8 +178,30 @@ type StoreT = {
   ticketFor: (kind: TicketKind, target: string | number) => Ticket | null;
   newDraft: NewDraft;
   setNewDraft: (d: NewDraft) => void;
+  /* The open studio; null = the hub of tiles. */
+  studio: Studio | null;
+  /* The studios this role may open, in tile order. */
+  studios: Studio[];
+  openStudio: (st: Studio) => void;
+  goHome: () => void;
   tab: Tab;
+  /* Opens the tab AND the studio that holds it. */
   setTab: (t: Tab) => void;
+  mktSeg: MktSeg;
+  setMktSeg: (v: MktSeg) => void;
+  conSeg: ConSeg;
+  setConSeg: (v: ConSeg) => void;
+  /* The Ask AI overlay. Lifted out of the Report screen so the Analytics
+     studio's own header can open it — the screen is the whole studio, so a
+     floating button inside it was one affordance too many. */
+  aiOpen: boolean;
+  setAiOpen: (v: boolean) => void;
+  /* Which of the Action tab's own queue pages to open on arrival. Marketing →
+     Enquiries uses it: the enquiry queue is real and already built there, so
+     the shell opens it rather than imitating it. Cleared once consumed. */
+  actionPage: string | null;
+  openActionPage: (k: string) => void;
+  clearActionPage: () => void;
   addSeg: AddSeg;
   setAddSeg: (s: AddSeg) => void;
   logSeg: LogSeg;
@@ -270,7 +315,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [rights, setRights] = useState<string[]>([]);
   const [needsApproval, setNeedsApproval] = useState(false);
   const [tickets, setTickets] = useState<Tickets | null>(null);
-  const [tab, setTab] = useState<Tab>('action');
+  const [studio, setStudio] = useState<Studio | null>(null);
+  const [tab, setTabRaw] = useState<Tab>('action');
+  const [mktSeg, setMktSeg] = useState<MktSeg>('enq');
+  const [conSeg, setConSeg] = useState<ConSeg>('social');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [actionPage, setActionPage] = useState<string | null>(null);
   const [addSeg, setAddSeg] = useState<AddSeg>('book');
   const [logSeg, setLogSeg] = useState<LogSeg>('blog');
   const [retapSig, setRetapSig] = useState(0);
@@ -336,6 +386,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     sg === 'msg' ? me?.role === 'Admin' : sg === 'host' ? me?.role === 'Admin' || canAny('booking') : canAny(SEG_ENTITY[sg]));
   const tabs = (['action', 'cal', 'dash', 'add', 'team'] as Tab[]).filter((t) =>
     t === 'add' ? addSegs.length > 0 : t === 'team' ? true : can(TAB_RIGHT[t]!));
+  const opsTabs = tabs.filter((t) => TAB_STUDIO[t] === 'ops');
+  /* Which tiles this role sees. Operations shows if it has any tab at all;
+     Analytics is the Report, so it follows reports.view. Marketing and Content
+     have no rights of their own on the server yet — gating them on reports.view
+     (or Admin) is what keeps a caretaker, whose whole job is a Stay Ready
+     round, out of the studios where the money and the brand live. */
+  const studios = (['ops', 'analytics', 'marketing', 'content'] as Studio[]).filter((st) =>
+    st === 'ops' ? opsTabs.length > 0
+      : st === 'analytics' ? can('reports.view')
+        : me?.role === 'Admin' || can('reports.view'));
+
+  /* Opening a tab opens its studio with it: see TAB_STUDIO. The sign-in paths
+     below deliberately use setTabRaw — they choose the landing tab inside
+     Operations without taking the user off the hub. */
+  const setTab = (t: Tab) => { setStudio(TAB_STUDIO[t] || 'ops'); setTabRaw(t); };
 
   /* An open edit form holds a `cells` snapshot captured when the row was tapped.
      Add-tab pages stay mounted, so that snapshot can outlive a change made
@@ -538,9 +603,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setNeedsApproval(!!r?.needsApproval);
     pinRef.current = p;
     setPin(p);
-    /* Land on the first tab this role may see — Action if it can. */
+    /* Land on the hub of studios, with Operations already pointed at the
+       first tab this role may see — Action if it can. */
     const first = (['action', 'cal', 'dash'] as Tab[]).find((t) => rs.indexOf(TAB_RIGHT[t]!) >= 0);
-    if (!opts?.keepTab) setTab(first || 'team');
+    if (!opts?.keepTab) { setStudio(null); setTabRaw(first && first !== 'dash' ? first : 'team'); }
     setLoggedIn(true);
     try { await authStore.setItemAsync(AUTH_KEY, JSON.stringify({ user: user.trim(), pin: p })); } catch {}
     /* `who: false` — api.login() has just returned, 30 ms ago, and its rights
@@ -554,7 +620,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setDash(null); setLogs(null); setEditB(null); setEditE(null); setEditS(null); setEditP(null); setInvEdit(null);
     setNewDraft(null); setLastSubmit(null); setFocusTicket(null);
     setIdMap(null); setIdTarget(null); setBookingPage(null); setGallery(null); setInv(null); setInvTarget(null);
-    setTab('action'); setAddSeg('book'); setLogSeg('blog');
+    setStudio(null); setTabRaw('action'); setAddSeg('book'); setLogSeg('blog');
+    setMktSeg('enq'); setConSeg('social'); setAiOpen(false); setActionPage(null);
     authStore.deleteItemAsync(AUTH_KEY).catch(() => {});
     authStore.deleteItemAsync(PIN_KEY).catch(() => {});
     clearSnaps();
@@ -565,6 +632,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
      Booking); move it to the first one it can. */
   useEffect(() => {
     if (addSegs.length && addSegs.indexOf(addSeg) < 0) setAddSeg(addSegs[0]);
+  }, [rights.join(',')]);
+
+  /* A role with one studio has no choice to make: skip the hub rather than
+     show it a single tile. Its "‹ Studios" button is hidden to match. */
+  useEffect(() => {
+    if (loggedIn && studio === null && studios.length === 1) setStudio(studios[0]);
+  }, [loggedIn, studio, studios.join(',')]);
+
+  /* The tab can also be one this role cannot see (a saved snapshot from a
+     role since changed); move it to the first Operations tab it may open. */
+  useEffect(() => {
+    if (tabs.length && tabs.indexOf(tab) < 0) setTabRaw(opsTabs[0] || tabs[0]);
   }, [rights.join(',')]);
 
   useEffect(() => {
@@ -583,7 +662,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             applySnap(sn);
             const rs = sn.rights || [];
             const first = (['action', 'cal', 'dash'] as Tab[]).find((t) => rs.indexOf(TAB_RIGHT[t]!) >= 0);
-            setTab(first || 'team');
+            setStudio(null); setTabRaw(first && first !== 'dash' ? first : 'team');
             setLoggedIn(true);
             setBooting(false);
           }
@@ -616,7 +695,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     myLive: (tickets?.mine || []).filter((t) => t.status === 'pending' || t.status === 'open'),
     lastSubmit, setLastSubmit,
     newDraft, setNewDraft,
-    tab, setTab, addSeg, setAddSeg, logSeg, setLogSeg, retapSig, retap, actionDeep, setActionDeep, approveSig,
+    studio, studios,
+    /* Entering a studio also puts its landing tab under the user and freshens
+       what that tab reads, the same way tapping a tab does. */
+    openStudio: (st: Studio) => {
+      setStudio(st);
+      if (st === 'ops') {
+        if (TAB_STUDIO[tab] !== 'ops') setTabRaw(opsTabs[0] || 'team');
+        maybeReloadLogs(); maybeReloadTickets();
+      } else if (st === 'analytics') {
+        setTabRaw('dash'); maybeReloadTickets();
+      }
+    },
+    goHome: () => { setStudio(null); setAiOpen(false); },
+    tab, setTab, mktSeg, setMktSeg, conSeg, setConSeg, aiOpen, setAiOpen,
+    actionPage,
+    openActionPage: (k: string) => { setActionPage(k); setTab('action'); },
+    clearActionPage: () => setActionPage(null),
+    addSeg, setAddSeg, logSeg, setLogSeg, retapSig, retap, actionDeep, setActionDeep, approveSig,
     openApprovals: () => { setApproveSig((n) => n + 1); setTab('team'); maybeReloadTickets(); },
     mineSig, focusTicket,
     openMyRequests: (id?: number) => {
