@@ -1,96 +1,38 @@
 /* The hub: four tiles, one per studio. This is what the app opens on.
 
-   The tiles are not a menu of labels. Operations and Analytics each carry one
-   live line read from data already in memory — what is arriving today, what
-   the month's P&L is — so the hub answers "is anything waiting for me?"
-   without being entered. Marketing and Content have no data of their own yet
-   and say so on the tile rather than showing a zero.
-
-   Nothing is computed here that the Action screen does not already compute
-   from the same arrays; these are in-memory reductions over the booking log,
-   memoised on it. */
-import React, { useMemo } from 'react';
+   The tile is a door, not a summary: a mark and a name, nothing else. The
+   numbers that used to sit here — today's arrivals, the month's net — live
+   one tap in, on the screens that own them, and were saying the same thing
+   twice. What stays on a tile is what a door needs: which room it is, and
+   whether anything in there is waiting (the request badge) or not built
+   yet (the Soon pill). */
+import React from 'react';
 import {
   ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View,
 } from 'react-native';
-import { C, F, G, inr } from '../theme';
+import { C, F, G } from '../theme';
 import { Glass } from '../motion';
 import { useStore, Studio } from '../store';
-import { STUDIOS, STUDIO_ORDER, OPS_TABS, MKT_SECTIONS, CON_SECTIONS } from '../studios';
+import { STUDIOS, STUDIO_ORDER } from '../studios';
 import { STUDIO_MARKS } from '../icons';
-import { computeCheckins, computePayouts, computeTasks } from '../logic';
-
-/* The sections named under each tile. Operations and Analytics list the real
-   screens they hold; the two shells list the rooms they will fill. */
-function sectionsOf(st: Studio, opsLabels: string[]): string[] {
-  if (st === 'ops') return opsLabels;
-  if (st === 'analytics') return ['Report', 'Ask AI'];
-  if (st === 'marketing') return MKT_SECTIONS.map((x) => x.label);
-  return CON_SECTIONS.map((x) => x.label);
-}
 
 export default function StudioHome() {
   const s = useStore();
   const { width } = useWindowDimensions();
-  /* Two columns from a comfortable phone upwards; one on a narrow phone, so a
-     tile never squeezes its live line onto four lines. */
-  const cols = width < 380 ? 1 : 2;
+  /* Two columns everywhere. The tiles carry one short name each now, so even
+     a 320pt phone has room for a pair without squeezing a word in half. */
+  const cols = 2;
   const maxW = 820;
   const gap = 12;
   const pad = 14;
   const inner = Math.min(width, maxW) - pad * 2;
-  const tileW = cols === 1 ? inner : (inner - gap) / 2;
-
-  const b = s.logs?.bookings || null;
-  const ci = useMemo(() => computeCheckins(b, 'All'), [b]);
-  const pay = useMemo(() => computePayouts(b, 'All'), [b]);
-  const tasks = useMemo(() => computeTasks(s.logs?.tasks || null), [s.logs]);
-
-  /* Operations: what today asks for. Two short lines rather than one long
-     one — a half-width tile truncates anything else, and a count cut off
-     mid-word is worse than no count. The doors come first, money second. */
-  const ops = (() => {
-    if (!s.logs) return { line: 'Loading today…', sub: '' };
-    const doors: string[] = [];
-    if (ci.today.length) doors.push(ci.today.length + (ci.today.length === 1 ? ' arrival' : ' arrivals'));
-    if (ci.checkoutsToday.length) doors.push(ci.checkoutsToday.length + (ci.checkoutsToday.length === 1 ? ' departure' : ' departures'));
-    const line = doors.length ? doors.join(' · ') + ' today' : 'No arrivals or departures today';
-    const sub = pay.list.length ? inr(pay.total) + ' to collect'
-      : tasks.due.length ? tasks.due.length + (tasks.due.length === 1 ? ' to-do due' : ' to-dos due')
-        : 'Nothing else waiting';
-    return { line, sub };
-  })();
-
-  /* Analytics: the current month, exactly as the Report states it. */
-  const canMoney = s.can('metric.money');
-  const canBk = s.can('metric.bookings');
-  const an = (() => {
-    const d = s.dash;
-    if (!d) return { line: 'Loading the books…', sub: '' };
-    const m = d.kpisMonth || null;
-    if (!m) return { line: 'Open the report', sub: '' };
-    const bk = canBk ? (m.bookings || 0) + (m.bookings === 1 ? ' booking' : ' bookings') + ' this month' : '';
-    if (!canMoney) return { line: bk || 'Open the report', sub: '' };
-    const net = m.netPnL || 0;
-    return {
-      line: (d.currentMonth || 'This month') + ' · ' + (net >= 0 ? 'net ' : 'down ') + inr(Math.abs(net)),
-      sub: bk,
-    };
-  })();
+  const tileW = (inner - gap * (cols - 1)) / cols;
 
   /* Operations carries the one badge the app has: requests waiting on me, plus
      my own that were sent back. Same sum the Team tab's badge shows. */
   const opsBadge =
     (s.tickets?.review || []).filter((x) => x.status === 'pending').length +
     (s.tickets?.mine || []).filter((x) => x.status === 'open').length;
-
-  const opsLabels = OPS_TABS.filter((t) => s.tabs.includes(t.key)).map((t) => t.label);
-  const say: Record<Studio, { line: string; sub: string }> = {
-    ops,
-    analytics: an,
-    marketing: { line: 'Nothing wired up yet', sub: MKT_SECTIONS.length + ' sections planned' },
-    content: { line: 'Nothing wired up yet', sub: CON_SECTIONS.length + ' sections planned' },
-  };
 
   return (
     <ScrollView
@@ -109,9 +51,6 @@ export default function StudioHome() {
               key={k}
               studio={k}
               w={tileW}
-              line={say[k].line}
-              sub={say[k].sub}
-              sections={sectionsOf(k, opsLabels)}
               badge={k === 'ops' ? opsBadge : 0}
               onPress={() => s.openStudio(k)}
             />
@@ -128,16 +67,15 @@ export default function StudioHome() {
   );
 }
 
-function Tile({ studio, w, line, sub, sections, badge, onPress }: {
-  studio: Studio; w: number; line: string; sub: string; sections: string[]; badge: number; onPress: () => void;
+function Tile({ studio, w, badge, onPress }: {
+  studio: Studio; w: number; badge: number; onPress: () => void;
 }) {
   const meta = STUDIOS[studio];
   const Mark = STUDIO_MARKS[studio];
   const shell = meta.shell;
   return (
     /* alignSelf stretch + flex on the card: the two tiles on a row end level
-       however long their blurbs run. Without it a four-chip tile stands a
-       head taller than a two-chip one and the grid reads as broken. */
+       even when one name wraps to two lines and the other does not. */
     <TouchableOpacity style={{ width: w, alignSelf: 'stretch' }} activeOpacity={0.85} onPress={onPress} accessibilityRole="button" accessibilityLabel={meta.name}>
       <Glass radius={24} strong style={{ flex: 1 }}>
         <View style={st.tile}>
@@ -152,26 +90,10 @@ function Tile({ studio, w, line, sub, sections, badge, onPress }: {
             ) : null}
           </View>
 
-          <Text style={st.name}>{meta.name}</Text>
-          <Text style={st.blurb} numberOfLines={3}>{meta.blurb}</Text>
-
-          <View style={st.lineRow}>
-            <View style={[st.dot, shell && { backgroundColor: C.muted }]} />
-            <View style={{ flex: 1 }}>
-              <Text style={[st.line, shell && st.lineSoft]} numberOfLines={2}>{line}</Text>
-              {sub ? <Text style={st.sub} numberOfLines={1}>{sub}</Text> : null}
-            </View>
-          </View>
-
-          {/* The chips sit on the floor of the tile so every row ends level. */}
+          {/* The name sits on the floor of the tile, so a one-line name and a
+              two-line one still line up across a row. */}
           <View style={{ flex: 1 }} />
-          <View style={st.chips}>
-            {sections.map((x) => (
-              <View key={x} style={[st.chip, shell && st.chipSoft]}>
-                <Text style={[st.chipTxt, shell && st.chipTxtSoft]}>{x}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={st.name} numberOfLines={2}>{meta.name}</Text>
         </View>
       </Glass>
     </TouchableOpacity>
@@ -186,28 +108,14 @@ const st = StyleSheet.create({
   },
   lede: { fontFamily: F.med, fontSize: 13.5, color: C.bark, lineHeight: 20, marginTop: 4, marginBottom: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { padding: 16, minHeight: 196, flex: 1 },
-  tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
+  tile: { padding: 16, minHeight: 132, flex: 1 },
+  tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   mark: {
     width: 48, height: 48, borderRadius: 16, backgroundColor: C.amberbg,
     alignItems: 'center', justifyContent: 'center',
   },
   markSoft: { backgroundColor: C.bone },
-  name: { fontFamily: F.xbold, fontSize: 16.5, color: C.ink, letterSpacing: -0.4 },
-  blurb: { fontFamily: F.med, fontSize: 12.5, color: C.bark, lineHeight: 18.5, marginTop: 4 },
-  lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, marginTop: 11 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.green, marginTop: 5 },
-  line: { fontFamily: F.bold, fontSize: 12.5, color: C.ink, lineHeight: 18 },
-  sub: { fontFamily: F.med, fontSize: 11.5, color: C.muted, marginTop: 2 },
-  lineSoft: { fontFamily: F.semi, color: C.muted },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 12 },
-  chip: {
-    paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: G.glassLine,
-  },
-  chipSoft: { borderColor: C.line, backgroundColor: 'rgba(255,255,255,0.5)' },
-  chipTxt: { fontFamily: F.semi, fontSize: 10.5, color: C.bark },
-  chipTxtSoft: { color: C.muted },
+  name: { fontFamily: F.xbold, fontSize: 16.5, color: C.ink, letterSpacing: -0.4, marginTop: 14, lineHeight: 21 },
   soonPill: {
     paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999,
     backgroundColor: C.bone, borderWidth: 1, borderColor: C.line,
