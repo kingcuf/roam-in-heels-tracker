@@ -635,6 +635,163 @@ export function computeCash(b: LogBlock | null, e: LogBlock | null, filter: stri
            svInvested, svReturns, bankBeforeSavings, oneTime };
 }
 
+/* ── The ledger ──
+   Every movement of money in and out of the business bank account, one row at
+   a time, in the order it happened, with the balance after each one.
+
+   This is the SAME money computeCash totals — deliberately so. Every inclusion
+   rule below is copied from it line for line: own-vs-split share on a booking,
+   Recurring/Operating and One-time expenses that are not flagged initial
+   investment, savings only on the All view. The last balance in the list is
+   therefore Cash.bank, exactly, and a disagreement between the ledger and the
+   Bank card is a bug rather than a difference of opinion.
+
+   Two things are deliberately NOT here, because they are not bank movements:
+     · money a guest still owes (Cash.pending) — earned, not received
+     · expenses flagged initial investment — outside capital, never in the bank
+   Both are named in the reconciliation the Ledger screen draws above the list,
+   which is how "profit" and "what is in the bank" are shown to differ. */
+export type LedgerKind = 'booking' | 'expense' | 'onetime' | 'saveOut' | 'saveIn';
+export type LedgerRow = {
+  id: string;          // stable React key
+  kind: LedgerKind;
+  dayKey: string;      // 'yyyy-MM-dd'; '' when the record carries no usable date
+  month: string;       // 'Mon yyyy' heading, '' when undated
+  title: string;
+  sub: string;
+  amount: number;      // signed — positive is money in, negative is money out
+  balance: number;     // the bank balance after this row
+  r: number;           // log row id, so a tap can open the record it came from
+  /* A figure worth showing beside the row that is NOT the movement itself:
+     what a guest still owes, or what a savings scheme gained. Carried as a
+     number because this file formats nothing — it has no imports, and the
+     currency helper lives with the theme. */
+  extra?: { kind: 'due' | 'gain'; amount: number };
+};
+export type Ledger = {
+  rows: LedgerRow[];     // newest first
+  credits: number;       // Σ money in
+  debits: number;        // Σ money out (positive number)
+  bank: number;          // credits − debits; equals Cash.bank
+  undated: number;       // rows whose record carries no usable date
+  months: { month: string; inAmt: number; outAmt: number; net: number; close: number }[]; // newest first
+};
+export function computeLedger(
+  b: LogBlock | null, e: LogBlock | null, filter: string, sv?: LogBlock | null
+): Ledger {
+  const raw: Omit<LedgerRow, 'balance'>[] = [];
+  const push = (
+    kind: LedgerKind, r: number, dayKey: string, title: string, sub: string, amount: number,
+    extra?: LedgerRow['extra']
+  ) => {
+    if (!amount) return; // a row that moved no money is not a ledger entry
+    const dt = dayKey ? ciParse(dayKey) : null;
+    raw.push({
+      id: kind + ':' + r + ':' + (amount > 0 ? 'i' : 'o'),
+      kind, r, dayKey, title, sub, amount, extra,
+      month: dt ? CI_MON[dt.getMonth()] + ' ' + dt.getFullYear() : '',
+    });
+  };
+
+  if (b && b.rows) {
+    b.rows.forEach((o) => {
+      const c = o.cells;
+      if (!c) return;
+      const sc = scopeBooking(c, filter);
+      if (!sc) return;
+      /* Received, not earned: the pending slice has not reached the bank.
+         Clamped at 0 exactly as computeCash does — a negative pending must
+         never add money that was never received. */
+      const net = sc.share(ciNum(c[9]));
+      const pend = Math.max(0, sc.share(ciNum(c[11])));
+      const guest = String(c[2] || '').trim() || 'Booking';
+      const where = stayPropOf(c) || String(c[1] || '');
+      const bits = [where, String(c[4] || '').trim()].filter(Boolean);
+      push('booking', o.r, ciDayKey(c[0]), guest, bits.join(' · '), net - pend,
+        pend > 0 ? { kind: 'due', amount: pend } : undefined);
+    });
+  }
+
+  if (e && e.rows) {
+    e.rows.forEach((o) => {
+      const c = o.cells;
+      if (!c) return;
+      if (filter && filter !== 'All' && String(c[3]) !== String(filter)) return;
+      if (ciInitInvest(c[12])) return;  // outside capital — never in the bank
+      const type = String(c[7] || '');
+      const recurring = type === 'Recurring' || type === 'Operating';
+      if (!recurring && type !== 'One-time') return;
+      const amt = ciNum(c[6]);
+      const bits = [String(c[3] || '').trim(), String(c[4] || '').trim()].filter(Boolean);
+      if (!recurring) bits.push('one-time');
+      push(recurring ? 'expense' : 'onetime', o.r,
+        ciDayKey(c[0]) || ciDayKey(c[1]),
+        String(c[2] || '').trim() || 'Expense', bits.join(' · '), -amt);
+    });
+  }
+
+  /* Savings are global, never per-property — so, like computeCash, they only
+     move the balance on the All view. Both legs of an exited scheme are booked
+     on their own days: the principal leaving, and the whole amount coming
+     back. The difference between them is the gain. */
+  if (sv && sv.rows && filter === 'All') {
+    sv.rows.forEach((o) => {
+      const c = o.cells;
+      if (!c) return;
+      const status = ciSaveStatus(c[4]);
+      const scheme = String(c[2] || '').trim() || 'Savings';
+      const where = String(c[3] || '').trim();
+      const amt = ciNum(c[1]);
+      if (status === 'Active') {
+        push('saveOut', o.r, ciDayKey(c[0]), 'Into ' + scheme, [where, 'still invested'].filter(Boolean).join(' · '), -amt);
+      } else if (status === 'Matured' || status === 'Withdrawn') {
+        const recv = ciNum(c[5]);
+        push('saveOut', o.r, ciDayKey(c[0]), 'Into ' + scheme, [where, status.toLowerCase()].filter(Boolean).join(' · '), -amt);
+        push('saveIn', o.r, ciDayKey(c[8]) || ciDayKey(c[0]), 'Out of ' + scheme,
+          where, recv, { kind: 'gain', amount: recv - amt });
+      }
+    });
+  }
+
+  /* Oldest first to run the balance. A record with no usable date still moved
+     money, so it is kept and sorted to the far end rather than dropped — drop
+     it and the ledger would stop adding up to the bank balance, which is the
+     one promise this screen makes. */
+  raw.sort((x, y) => {
+    if (!x.dayKey && !y.dayKey) return x.id < y.id ? -1 : 1;
+    if (!x.dayKey) return -1;
+    if (!y.dayKey) return 1;
+    return x.dayKey < y.dayKey ? -1 : x.dayKey > y.dayKey ? 1 : (x.id < y.id ? -1 : 1);
+  });
+
+  let run = 0, credits = 0, debits = 0, undated = 0;
+  const withBal: LedgerRow[] = raw.map((x) => {
+    run += x.amount;
+    if (x.amount > 0) credits += x.amount; else debits += -x.amount;
+    if (!x.dayKey) undated++;
+    return { ...x, balance: run };
+  });
+
+  /* Month totals, read off the same rows the list shows, so the summary and
+     the detail can never tell different stories. `close` is the balance as the
+     month ended. */
+  const seen: string[] = [];
+  const agg: Record<string, { inAmt: number; outAmt: number; net: number; close: number }> = {};
+  withBal.forEach((x) => {
+    const k = x.month || 'No date';
+    if (!agg[k]) { agg[k] = { inAmt: 0, outAmt: 0, net: 0, close: 0 }; seen.push(k); }
+    if (x.amount > 0) agg[k].inAmt += x.amount; else agg[k].outAmt += -x.amount;
+    agg[k].net += x.amount;
+    agg[k].close = x.balance;   // rows are in order, so the last one wins
+  });
+
+  return {
+    rows: withBal.reverse(),
+    credits, debits, bank: run, undated,
+    months: seen.map((k) => ({ month: k, ...agg[k] })).reverse(),
+  };
+}
+
 /* ── Initial investment payback ──
    "Have we made the setup capital back yet?"
 

@@ -12,9 +12,9 @@ import { C, F, G } from './src/theme';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Backdrop, Glass, TabStage } from './src/motion';
 import { ToastProvider, ConfirmHost, Loader, Segmented, Sheet, Btn } from './src/ui';
-import { StoreProvider, useStore, Tab, AddSeg, ConSeg, MktSeg } from './src/store';
+import { StoreProvider, useStore, Tab, AddSeg, AnaSeg, ConSeg, MktSeg } from './src/store';
 import { TAB_ICONS } from './src/icons';
-import { CON_SECTIONS, MKT_SECTIONS, MKT_TABS, OPS_TABS, STUDIOS } from './src/studios';
+import { ANA_TABS, CON_SECTIONS, MKT_SECTIONS, MKT_TABS, OPS_TABS, STUDIOS } from './src/studios';
 import StudioHome from './src/screens/StudioHome';
 import ShellStudio from './src/screens/ShellStudio';
 import CampaignStudio from './src/screens/CampaignStudio';
@@ -28,6 +28,7 @@ import ExpenseForm from './src/screens/ExpenseForm';
 import SavingForm from './src/screens/SavingForm';
 import PropertyForm from './src/screens/PropertyForm';
 import LogsScreen from './src/screens/LogsScreen';
+import LedgerScreen from './src/screens/LedgerScreen';
 import Properties from './src/screens/Properties';
 import Inventory from './src/screens/Inventory';
 import IdSheet from './src/screens/IdSheet';
@@ -269,11 +270,19 @@ function Root() {
   /* A role with one studio cannot go anywhere else: no "‹ Studios". */
   const canGoHome = s.studios.length > 1;
 
-  /* The bar at the foot of the open studio. Analytics has none — the Report is
-     the whole room, and a dense financial screen is better off with the
-     height; its Ask AI lives in the header instead. */
+  /* The bar at the foot of the open studio. Analytics shows only the rooms
+     this person may actually read: the Ledger and the two logs carry money, so
+     each names the metric right that opens it, and the Report is always there.
+     A bar of one item would be furniture, so it is dropped in that case. */
+  const anaItems = ANA_TABS.filter((t) => !t.right || s.can(t.right))
+    .map((t) => ({ key: t.key as string, label: t.label, Icon: TAB_ICONS[t.key] }));
+  const anaSeg: AnaSeg = anaItems.some((i) => i.key === s.anaSeg) ? s.anaSeg : 'report';
   const bar: null | { items: BarItem[]; active: string; onTab: (k: string) => void } =
-    s.studio === 'ops'
+    s.studio === 'analytics'
+      ? (anaItems.length > 1
+          ? { items: anaItems, active: anaSeg as string, onTab: (k) => s.setAnaSeg(k as AnaSeg) }
+          : null)
+      : s.studio === 'ops'
       ? {
           items: OPS_TABS.filter((t) => s.tabs.includes(t.key))
             .map((t) => ({ key: t.key as string, label: t.label, Icon: TAB_ICONS[t.key] })),
@@ -371,7 +380,23 @@ function Root() {
           </View>
         </TabStage>
 
-        <TabStage active={s.studio === 'analytics'}><Dashboard /></TabStage>
+        {/* Analytics: the Report plus the books behind it. All four panes stay
+            mounted, so a scrolled log or a half-typed search survives a glance
+            at the Ledger — the same rule Operations and Marketing follow. */}
+        <TabStage active={s.studio === 'analytics'}>
+          <View style={{ flex: 1 }}>
+            <View style={[{ flex: 1 }, anaSeg !== 'report' && st.hidden]}><Dashboard /></View>
+            {s.can('metric.cash') && (
+              <View style={[{ flex: 1 }, anaSeg !== 'ledger' && st.hidden]}><LedgerScreen /></View>
+            )}
+            {s.can('metric.bookings') && (
+              <View style={[{ flex: 1 }, anaSeg !== 'blog' && st.hidden]}><LogsScreen which="blog" /></View>
+            )}
+            {s.can('metric.expenses') && (
+              <View style={[{ flex: 1 }, anaSeg !== 'elog' && st.hidden]}><LogsScreen which="elog" /></View>
+            )}
+          </View>
+        </TabStage>
 
         {/* Marketing: Campaigns is real, the other three are still shells.
             Both panes stay mounted, so a half-written campaign survives a

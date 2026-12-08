@@ -32,6 +32,9 @@ export const TAB_STUDIO: Record<Tab, Studio> = {
    and each says what it will hold. Nothing is faked — where the work already
    exists elsewhere in the app, the section opens the real thing. */
 export type MktSeg = 'camp' | 'enq' | 'chan' | 'price';
+/* The Analytics studio's rooms. 'report' is the Dashboard that used to BE
+   the whole studio; the other three are the books behind its figures. */
+export type AnaSeg = 'report' | 'ledger' | 'blog' | 'elog';
 export type ConSeg = 'social' | 'photo' | 'tpl';
 export type AddSeg = 'book' | 'exp' | 'sav' | 'prop' | 'inv' | 'msg' | 'host';
 // Retained: identifies which log a pending edit came from, and which log block
@@ -187,6 +190,8 @@ type StoreT = {
   tab: Tab;
   /* Opens the tab AND the studio that holds it. */
   setTab: (t: Tab) => void;
+  anaSeg: AnaSeg;
+  setAnaSeg: (v: AnaSeg) => void;
   mktSeg: MktSeg;
   setMktSeg: (v: MktSeg) => void;
   conSeg: ConSeg;
@@ -317,6 +322,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tickets, setTickets] = useState<Tickets | null>(null);
   const [studio, setStudio] = useState<Studio | null>(null);
   const [tab, setTabRaw] = useState<Tab>('action');
+  const [anaSeg, setAnaSeg] = useState<AnaSeg>('report');
   const [mktSeg, setMktSeg] = useState<MktSeg>('camp');
   const [conSeg, setConSeg] = useState<ConSeg>('social');
   const [aiOpen, setAiOpen] = useState(false);
@@ -621,7 +627,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setNewDraft(null); setLastSubmit(null); setFocusTicket(null);
     setIdMap(null); setIdTarget(null); setBookingPage(null); setGallery(null); setInv(null); setInvTarget(null);
     setStudio(null); setTabRaw('action'); setAddSeg('book'); setLogSeg('blog');
-    setMktSeg('camp'); setConSeg('social'); setAiOpen(false); setActionPage(null);
+    setAnaSeg('report'); setMktSeg('camp'); setConSeg('social'); setAiOpen(false); setActionPage(null);
     authStore.deleteItemAsync(AUTH_KEY).catch(() => {});
     authStore.deleteItemAsync(PIN_KEY).catch(() => {});
     clearSnaps();
@@ -704,11 +710,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (TAB_STUDIO[tab] !== 'ops') setTabRaw(opsTabs[0] || 'team');
         maybeReloadLogs(); maybeReloadTickets();
       } else if (st === 'analytics') {
-        setTabRaw('dash'); maybeReloadTickets();
+        /* The Ledger and the two logs read the book, not the dashboard
+           payload, so Analytics freshens logs on the way in exactly as
+           Operations does. A no-op while they are still fresh. */
+        setTabRaw('dash'); maybeReloadLogs(); maybeReloadTickets();
       }
     },
     goHome: () => { setStudio(null); setAiOpen(false); },
-    tab, setTab, mktSeg, setMktSeg, conSeg, setConSeg, aiOpen, setAiOpen,
+    tab, setTab, anaSeg, setAnaSeg, mktSeg, setMktSeg, conSeg, setConSeg, aiOpen, setAiOpen,
     actionPage,
     openActionPage: (k: string) => { setActionPage(k); setTab('action'); },
     clearActionPage: () => setActionPage(null),

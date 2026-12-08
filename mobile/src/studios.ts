@@ -11,7 +11,7 @@
    says what it will hold, and where that work already exists elsewhere it
    opens the real screen instead of imitating it. */
 
-import { ConSeg, MktSeg, Studio, Tab } from './store';
+import { AnaSeg, ConSeg, MktSeg, Studio, Tab } from './store';
 
 export type StudioMeta = {
   key: Studio;
@@ -33,7 +33,7 @@ export const STUDIOS: Record<Studio, StudioMeta> = {
     key: 'analytics',
     name: 'Analytics Studio',
     short: 'Analytics',
-    blurb: 'What the numbers say. The P&L, cash, payback, and the AI analyst.',
+    blurb: 'What the numbers say — the report, the ledger, and the books behind them.',
     shell: false,
   },
   marketing: {
@@ -61,6 +61,18 @@ export const OPS_TABS: { key: Tab; label: string }[] = [
   { key: 'cal', label: 'Calendar' },
   { key: 'add', label: 'Add' },
   { key: 'team', label: 'Team' },
+];
+
+/* The Analytics tab bar. The Report is the studio's front room; the Ledger
+   says where the money actually is, and the two logs are the books every
+   figure in both is read from. Gated per tab in App.tsx: a person who may not
+   see cash does not get the Ledger, and the logs follow the same metric
+   rights the Report's own cards do. */
+export const ANA_TABS: { key: AnaSeg; label: string; right: string }[] = [
+  { key: 'report', label: 'Report', right: '' },
+  { key: 'ledger', label: 'Ledger', right: 'metric.cash' },
+  { key: 'blog', label: 'Bookings', right: 'metric.bookings' },
+  { key: 'elog', label: 'Expenses', right: 'metric.expenses' },
 ];
 
 /* The Marketing tab bar. Campaigns is the one room with work behind it; the

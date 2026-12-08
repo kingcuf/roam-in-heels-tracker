@@ -219,6 +219,23 @@ export function PriceIcon({ active, size = 24 }: IconProps) {
   );
 }
 
+/* ── Analytics studio sections ─────────────────────────────────────────── */
+
+/* Ledger: a ruled book, with the running balance line picked out in gold */
+export function LedgerIcon({ active, size = 24 }: IconProps) {
+  const c = active ? TEAL : INACTIVE;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M5.2 3.4h11.4c1.2 0 2.2 1 2.2 2.2v12.8c0 1.2-1 2.2-2.2 2.2H5.2V3.4Z"
+        fill={active ? c : 'none'} stroke={c} strokeWidth={1.8} strokeLinejoin="round" />
+      <Line x1={5.2} y1={3.4} x2={5.2} y2={20.6} stroke={active ? G_WHITE : c} strokeWidth={1.8} strokeLinecap="round" />
+      <Line x1={8.6} y1={8.4} x2={15.4} y2={8.4} stroke={active ? G_WHITE : c} strokeWidth={1.6} strokeLinecap="round" />
+      <Line x1={8.6} y1={12} x2={15.4} y2={12} stroke={active ? TEAL_LIGHT : TEAL_LIGHT} strokeWidth={1.6} strokeLinecap="round" />
+      <Line x1={8.6} y1={15.6} x2={12.6} y2={15.6} stroke={active ? G_WHITE : c} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /* ── Content studio sections ───────────────────────────────────────────── */
 
 /* Social: a reel frame with a play mark */
@@ -260,6 +277,7 @@ export const TAB_ICONS = {
   action: ActionIcon, cal: CalendarIcon, dash: DashboardIcon, add: AddIcon, team: TeamIcon,
   logs: LogsIcon, inv: InventoryIcon,
   camp: CampaignIcon, enq: MailIcon, chan: ChannelsIcon, price: PriceIcon,
+  report: DashboardIcon, ledger: LedgerIcon, blog: LogsIcon, elog: PriceIcon,
   social: SocialIcon, photo: PhotoIcon, tpl: TemplateIcon,
 };
 
