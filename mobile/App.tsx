@@ -128,16 +128,15 @@ const SETUP_KEYS: AddSeg[] = ['prop', 'inv', 'msg', 'host'];
 /* Segmented's own height plus its margins (src/ui.tsx segTrack). */
 const SEG_H = 64;
 
-function AddContainer() {
+function AddContainer({ deep }: { deep: boolean }) {
   const s = useStore();
   const [hub, setHub] = React.useState(false);
   /* The segment bar folds away once the open form has been scrolled into.
      Choosing which form to fill happens once, at the top; reading and filling
-     it happens for the next three screens, and on a laptop those 64px were a
+     it happens for the next three screens, and on a phone those 64px were a
      tenth of everything the form had to show itself in. Scrolling back up
-     brings it straight back, and switching segment resets it. */
-  const [deep, setDeep] = React.useState(false);
-  React.useEffect(() => { setDeep(false); }, [s.addSeg]);
+     brings it straight back, and switching segment resets it. The flag is
+     Root's — it folds the studio header on the same signal. */
   const segFold = useSharedValue(1);
   React.useEffect(() => { segFold.value = withTiming(deep ? 0 : 1, { duration: 170 }); }, [deep]);
   const segStyle = useAnimatedStyle(() => ({ height: SEG_H * segFold.value, opacity: segFold.value }));
@@ -162,7 +161,6 @@ function AddContainer() {
     </TouchableOpacity>
   ) : null;
   return (
-    <ScrollDeepCtx.Provider value={setDeep}>
     <View style={{ flex: 1 }}>
       <Animated.View style={[{ overflow: 'hidden' }, segStyle]}>
         <Segmented
@@ -236,13 +234,24 @@ function AddContainer() {
         <View style={[{ flex: 1 }, pane('msg') && st.hidden]}>{back}<MessageLibrary active={!pane('msg')} /></View>
       )}
     </View>
-    </ScrollDeepCtx.Provider>
   );
 }
 
 function Root() {
   const s = useStore();
   const insets = useSafeAreaInsets();
+  /* Scrolled into a form. The studio header and the Add tab's segment bar
+     both fold on this one signal: on a phone browser they are 130px of chrome
+     held above a form that has three screens of its own to show, and neither
+     is being used while you fill it in. One flick up brings both back, and any
+     move — another tab, another studio, another segment — resets it. */
+  const [deep, setDeep] = React.useState(false);
+  React.useEffect(() => { setDeep(false); }, [s.tab, s.studio, s.addSeg]);
+  const hdrFold = useSharedValue(1);
+  const [hdrH, setHdrH] = React.useState(0);
+  React.useEffect(() => { hdrFold.value = withTiming(deep ? 0 : 1, { duration: 170 }); }, [deep]);
+  const hdrStyle = useAnimatedStyle(() =>
+    (hdrH ? { height: hdrH * hdrFold.value, opacity: hdrFold.value } : { opacity: 1 }));
 
   if (s.booting) {
     return (
@@ -283,7 +292,7 @@ function Root() {
   const meta = s.studio ? STUDIOS[s.studio] : null;
   /* An Action queue page brings its own back bar, so the studio header would
      be a second back button stacked on the first. */
-  const deep = s.studio === 'ops' && s.tab === 'action' && s.actionDeep;
+  const deepPage = s.studio === 'ops' && s.tab === 'action' && s.actionDeep;
   /* A role with one studio cannot go anywhere else: no "‹ Studios". */
   const canGoHome = s.studios.length > 1;
 
@@ -332,6 +341,7 @@ function Root() {
   );
 
   return (
+    <ScrollDeepCtx.Provider value={setDeep}>
     <View style={[st.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <Backdrop />
@@ -357,7 +367,11 @@ function Root() {
             {refreshBtn}
           </View>
         </Glass>
-      ) : deep ? null : (
+      ) : deepPage ? null : (
+        <Animated.View
+          style={[{ overflow: 'hidden' }, hdrStyle]}
+          onLayout={(e) => { if (!hdrH) setHdrH(e.nativeEvent.layout.height); }}
+        >
         <Glass style={st.header} radius={26} strong>
           <View style={st.headerRow}>
             {canGoHome ? (
@@ -378,6 +392,7 @@ function Root() {
             {meta?.shell ? null : refreshBtn}
           </View>
         </Glass>
+        </Animated.View>
       )}
 
       {/* Every studio, and every container inside Operations, stays mounted:
@@ -391,7 +406,7 @@ function Root() {
             <View style={[{ flex: 1 }, s.tab !== 'action' && st.hidden]}><ActionScreen /></View>
             <View style={[{ flex: 1 }, s.tab !== 'cal' && st.hidden]}><CalendarScreen /></View>
             {s.tabs.includes('add') && (
-              <View style={[{ flex: 1 }, s.tab !== 'add' && st.hidden]}><AddContainer /></View>
+              <View style={[{ flex: 1 }, s.tab !== 'add' && st.hidden]}><AddContainer deep={deep} /></View>
             )}
             <View style={[{ flex: 1 }, s.tab !== 'team' && st.hidden]}><TeamScreen /></View>
           </View>
@@ -456,6 +471,7 @@ function Root() {
       <AIAnalyst visible={s.aiOpen} onClose={() => s.setAiOpen(false)} />
       <Loader visible={s.busy} />
     </View>
+    </ScrollDeepCtx.Provider>
   );
 }
 

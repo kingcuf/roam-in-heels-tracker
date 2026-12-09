@@ -194,7 +194,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, style }: {
     >
       {kind === 'primary' ? <GoldFill radius={999} /> : null}
       {kind === 'wa' ? <GreenFill radius={999} /> : null}
-      <Text style={txt}>{title}</Text>
+      <Text style={txt} numberOfLines={1}>{title}</Text>
     </APressable>
   );
 }

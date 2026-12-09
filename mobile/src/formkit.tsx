@@ -75,7 +75,17 @@ export const FormScroll = React.forwardRef<React.ComponentRef<typeof ScrollView>
           keyboardDismissMode="on-drag"
           stickyHeaderIndices={sticky ? [0] : undefined}
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-          contentContainerStyle={[{ padding: 14, paddingBottom: 60 }, contentContainerStyle]}
+          contentContainerStyle={[
+            { padding: 14, paddingBottom: 60 },
+            /* A sticky header cannot sit under a content padding it has to
+               cancel: the negative margin that did the cancelling travelled
+               with it when it stuck, parking the bar 14px ABOVE the window and
+               slicing the top off the Save button. Nothing showed it while the
+               studio header stood above; folding that away did. The header
+               pads itself instead. */
+            sticky ? { paddingTop: 0 } : null,
+            contentContainerStyle,
+          ]}
           scrollEventThrottle={scrollEventThrottle ?? 16}
           onScroll={(e) => {
             const y = e.nativeEvent.contentOffset.y;
@@ -142,10 +152,15 @@ export function FormHeader({ title, sub, onSave, saveTitle, saveDisabled, saveKi
   if (deep) {
     return (
       <View style={[st.headWrap, st.headWrapTight]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+        {/* flex:1 + minWidth:0 on the left, so the title gives way before the
+            button does. With the title held at its natural width a long one
+            ("Edit Booking", "Submit for approval") pushed the gold button off
+            the right edge of a 360px phone, where it was simply cut. */}
         <View style={st.head}>
-          <Text style={st.h2Tight} numberOfLines={1}>{title}</Text>
-          {roomy ? <View style={[st.links, { marginTop: 0, flexShrink: 1 }]}>{links}</View> : null}
-          <View style={{ flex: 1 }} />
+          <View style={st.tightLeft}>
+            <Text style={st.h2Tight} numberOfLines={1}>{title}</Text>
+            {roomy ? <View style={[st.links, { marginTop: 0, flexShrink: 1 }]}>{links}</View> : null}
+          </View>
           {save}
         </View>
       </View>
@@ -244,12 +259,16 @@ export function Col({ children }: { children: React.ReactNode }) {
 
 const st = StyleSheet.create({
   headWrap: {
-    marginHorizontal: -14, marginTop: -14, marginBottom: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10,
+    marginHorizontal: -14, marginBottom: 10, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 10,
     backgroundColor: '#F8F0E6', zIndex: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(185,128,54,0.10)',
   },
-  headWrapTight: { paddingTop: 7, paddingBottom: 7, marginBottom: 8 },
-  h2Tight: { fontSize: 15, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.2, flexShrink: 0 },
+  headWrapTight: { paddingTop: 9, paddingBottom: 9, marginBottom: 8 },
+  tightLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  h2Tight: { fontSize: 15, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.2, flexShrink: 1 },
   btnTight: { paddingVertical: 7, paddingHorizontal: 18 },
+  /* Last resort on a very narrow phone: the label gives way rather than the
+     button leaving the screen. */
+  save: { paddingHorizontal: 22, maxWidth: '62%' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   h2: { fontSize: 22, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.5 },
   links: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 3, flexWrap: 'wrap' },
@@ -278,7 +297,6 @@ const st = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'flex-start',
     borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, marginTop: 10, marginBottom: 8,
   },
-  save: { paddingHorizontal: 22 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   step: {
     width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
