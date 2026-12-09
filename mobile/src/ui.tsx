@@ -127,8 +127,8 @@ export function Loader({ visible }: { visible: boolean }) {
 }
 
 /* ── Panel / headings ── */
-export function Panel({ children, style }: { children: React.ReactNode; style?: any }) {
-  return <Glass style={[st.panel, style]} radius={24} padding={16}>{children}</Glass>;
+export function Panel({ children, style, padding = 16 }: { children: React.ReactNode; style?: any; padding?: number }) {
+  return <Glass style={[st.panel, style]} radius={24} padding={padding}>{children}</Glass>;
 }
 export function PanelTitle({ children, right, onPress }: { children: React.ReactNode; right?: React.ReactNode; onPress?: () => void }) {
   const inner = (

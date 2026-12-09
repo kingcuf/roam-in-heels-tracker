@@ -73,6 +73,11 @@ export function Glass({ children, style, radius = 22, strong, padding }: {
   const flat: any = StyleSheet.flatten(style) || {};
   const inner = {
     ...(padding !== undefined ? { padding } : null),
+    /* `flex` has to reach the content view too: a Panel told to fill its
+       parent used to pass that only to the glass shell, leaving the content
+       auto-height — so a tall child (the log table) grew straight out of the
+       bottom of the card and painted over whatever sat below it. */
+    ...(flat.flex !== undefined ? { flex: flat.flex } : null),
     ...(flat.alignItems ? { alignItems: flat.alignItems } : null),
     ...(flat.justifyContent ? { justifyContent: flat.justifyContent } : null),
     ...(flat.flexDirection ? { flexDirection: flat.flexDirection, flexWrap: flat.flexWrap, gap: flat.gap } : null),
