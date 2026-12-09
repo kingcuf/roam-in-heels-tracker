@@ -159,7 +159,7 @@ export default function PropertyForm() {
         <Field label="Monthly Rent (₹)"><TxtInput value={f.rent} onChange={set('rent')} money /></Field>
         </FormCard>
         <FormCard title="Notes" step={3} i={3}>
-        <Field label="Notes"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
+        <Field span label="Notes"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
         </FormCard>
         {/* The property's booking checklist. Saved step by step as it is
             edited (not with the form's Save), and keyed by the stored name, so

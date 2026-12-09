@@ -20,15 +20,33 @@ export function PropertyPicker({ value, options, onChange, compact }: {
   compact?: boolean;
 }) {
   const cur = options.find((o) => o.name === value);
+  /* On a laptop the banner was a 1,150 px letterbox of one room with the tile
+     strip below it — a quarter of the form's scroll height for a single field.
+     Given the room, the photo takes a sane width and the tiles stand beside it
+     instead of under it, which is both shorter and easier to compare. */
+  const [w, setW] = React.useState(0);
+  const wide = w >= 620;
+  const h = compact ? 112 : 150;
+  const banner = cur
+    ? <UnitBanner name={cur.name} sub={cur.location} height={h} />
+    : <View style={[st.empty, { height: compact ? 70 : 90 }]}><Text style={st.emptyT}>Pick a unit below</Text></View>;
+  const tiles = options.map((o) => (
+    <UnitTile key={o.name} name={o.name} on={o.name === value} onPress={() => onChange(o.name)} />
+  ));
   return (
-    <View style={{ gap: 10 }}>
-      {cur ? <UnitBanner name={cur.name} sub={cur.location} height={compact ? 112 : 150} /> : (
-        <View style={[st.empty, { height: compact ? 70 : 90 }]}><Text style={st.emptyT}>Pick a unit below</Text></View>
-      )}
+    <View
+      style={wide ? { flexDirection: 'row', gap: 14, alignItems: 'flex-start' } : { gap: 10 }}
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+    >
+      <View style={wide ? { flex: 1, maxWidth: 460 } : null}>{banner}</View>
       {options.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 2 }}>
-          {options.map((o) => <UnitTile key={o.name} name={o.name} on={o.name === value} onPress={() => onChange(o.name)} />)}
-        </ScrollView>
+        wide ? (
+          <View style={st.tileGrid}>{tiles}</View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 2 }}>
+            {tiles}
+          </ScrollView>
+        )
       ) : null}
     </View>
   );
@@ -104,6 +122,7 @@ const st = StyleSheet.create({
   bannerName: { fontFamily: F.semi, fontSize: 12, color: 'rgba(255,255,255,0.88)', marginTop: 1 },
   empty: { borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   emptyT: { fontFamily: F.semi, fontSize: 13, color: C.muted },
+  tileGrid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignContent: 'flex-start', paddingVertical: 2 },
   tile: { width: 66, height: 66, borderRadius: 16, padding: 2, borderWidth: 2, borderColor: 'transparent' },
   tileOn: { borderColor: G.gold2 },
   tileImg: { width: '100%', height: '100%', borderRadius: 12 },

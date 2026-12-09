@@ -194,7 +194,7 @@ export default function SavingForm() {
             <Field label="Exit Date" req hint="The day the money came back to the bank.">
               <DateField value={f.exitDate} onChange={set('exitDate')} />
             </Field>
-            <Field label="Amount Received (₹)" req
+            <Field span label="Amount Received (₹)" req
               hint={'Total credited back to the bank — principal plus gain (or less, on a loss). It is added to the bank balance.'
                 + (gain === null || isNaN(gain) ? '' : gain >= 0 ? `  Gain: ₹${gain.toLocaleString('en-IN')}` : `  Loss: ₹${(-gain).toLocaleString('en-IN')}`)}>
               <TxtInput value={f.returns} onChange={set('returns')} money />
@@ -203,7 +203,7 @@ export default function SavingForm() {
         )}
         </FormCard>
         <FormCard title="Notes" step={3} i={3}>
-        <Field label="Notes / Ref No"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
+        <Field span label="Notes / Ref No"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
         </FormCard>
       <FormFooter
         title={editing ? 'Edit Saving' : resub ? 'Edit Request' : 'Add Saving'}

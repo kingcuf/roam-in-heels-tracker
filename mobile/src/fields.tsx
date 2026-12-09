@@ -13,6 +13,9 @@ import { SubmitCtx } from './formctx';
    complaint and finding the box were separate jobs. */
 export function Field({ label, req, hint, err, children }: {
   label: string; req?: boolean; hint?: string; err?: string; children: React.ReactNode;
+  /* Read by FormCard, not here: this field needs the whole line rather than
+     half of one (a picker with a photo, a long row of chips, a notes box). */
+  span?: boolean;
 }) {
   return (
     <View style={{ marginBottom: 13 }}>

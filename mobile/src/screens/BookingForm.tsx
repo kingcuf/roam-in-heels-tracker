@@ -558,7 +558,7 @@ export default function BookingForm() {
         {/* 1 · The booking: what it is, where it came from, which of our units it was booked for. */}
         <FormCard title="Booking" step={1} i={1}>
           {/* Which of our units the booking came in for — first, with its photo. */}
-          <Field label="Booked for" req err={errs.property}>
+          <Field span label="Booked for" req err={errs.property}>
             <PropertyPicker value={f.property} options={s.props} onChange={set('property')} />
           </Field>
           <Field label="Booking type" req>
@@ -573,7 +573,7 @@ export default function BookingForm() {
               }} />
           </Field>
           {f.type !== 'Pass' ? (
-            <Field label="Came from">
+            <Field span label="Came from">
               <ChoiceChips value={f.channel} options={f.channel && CHANNELS.indexOf(f.channel) < 0 ? [...CHANNELS, f.channel] : CHANNELS}
                 onChange={(v) => {
                   set('channel')(v);
@@ -590,7 +590,7 @@ export default function BookingForm() {
           {/* The same column means different things by booking type, so the
               label follows the type instead of staying vague. */}
           {toHost ? (
-            <Field label={f.type === 'Pass' ? 'Passed to' : 'Resold to'} req={f.type === 'Pass'} err={errs.referrer}
+            <Field span label={f.type === 'Pass' ? 'Passed to' : 'Resold to'} req={f.type === 'Pass'} err={errs.referrer}
               hint={f.type === 'Pass' ? 'The host you sent this guest to — what they owe you goes on their ledger.' : 'The host whose flat your guest gets.'}>
               {hostBlock}
               {/* A pre-ledger "Resold to" name with no host linked yet. */}
@@ -616,7 +616,7 @@ export default function BookingForm() {
           {/* A Pass hands the guest to a host; where they sleep is the host's
               business, so only the dates are asked. */}
           {f.type !== 'Pass' ? (<>
-          <Field label="Guest stays in">
+          <Field span label="Guest stays in">
             <View style={st.unitChips}>
               <TouchableOpacity accessibilityRole="radio" accessibilityState={{ selected: stayMode === 'same' }}
                 style={[st.unitChip, stayMode === 'same' && st.unitChipOn]}
@@ -843,7 +843,7 @@ export default function BookingForm() {
             </>
           ) : (<>
           {deal && dealHost ? (
-            <Field label="Who collected the guest’s money?">
+            <Field span label="Who collected the guest’s money?">
               <ChoiceChips value={deal.collectedBy === 'host' ? dealHost.name.split(' ')[0] : 'We did'}
                 options={[dealHost.name.split(' ')[0], 'We did']}
                 onChange={(v) => setDeal({ ...deal, collectedBy: v === 'We did' ? 'us' : 'host' })} />
@@ -915,7 +915,7 @@ export default function BookingForm() {
         </View>
 
         <FormCard title="Notes" step={5} i={5}>
-          <Field label="Notes"><TxtInput value={f.notes} onChange={set('notes')} placeholder="Anything worth remembering" /></Field>
+          <Field span label="Notes"><TxtInput value={f.notes} onChange={set('notes')} placeholder="Anything worth remembering" /></Field>
         </FormCard>
 
         {/* Checklist. A new booking previews its property's steps (the flat

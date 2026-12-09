@@ -220,7 +220,7 @@ export default function ExpenseForm() {
         note={editing ? `Editing this expense — “${L.save}” to update, or “Cancel edit” to start fresh.` : undefined}
       />
         <FormCard title="Expense" step={1} i={1}>
-        <Field label="Property" req err={errs.property}>
+        <Field span label="Property" req err={errs.property}>
           <PropertyPicker compact value={f.property} options={s.props} onChange={set('property')} />
         </Field>
         <Field label="Category" req err={errs.category}>
@@ -259,7 +259,7 @@ export default function ExpenseForm() {
         </Field>
         </FormCard>
         <FormCard title="Notes" step={4} i={4}>
-        <Field label="Notes"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
+        <Field span label="Notes"><TxtInput value={f.notes} onChange={set('notes')} /></Field>
         </FormCard>
       <FormFooter
         title={editing ? 'Edit Expense' : resub ? 'Edit Request' : 'Add Expense'}

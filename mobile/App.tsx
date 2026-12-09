@@ -12,6 +12,7 @@ import { C, F, G } from './src/theme';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Backdrop, Glass, TabStage } from './src/motion';
 import { ToastProvider, ConfirmHost, Loader, Segmented, Sheet, Btn } from './src/ui';
+import { ScrollDeepCtx } from './src/formkit';
 import { StoreProvider, useStore, Tab, AddSeg, AnaSeg, ConSeg, MktSeg } from './src/store';
 import { TAB_ICONS } from './src/icons';
 import { ANA_TABS, CON_SECTIONS, MKT_SECTIONS, MKT_TABS, OPS_TABS, STUDIOS } from './src/studios';
@@ -124,10 +125,22 @@ const hostSub = (s: ReturnType<typeof useStore>) => {
     : [t.weOwe >= 1 ? 'You owe ' + inr(t.weOwe) : '', t.owedToUs >= 1 ? 'Owed to you ' + inr(t.owedToUs) : ''].filter(Boolean).join(' · ');
 };
 const SETUP_KEYS: AddSeg[] = ['prop', 'inv', 'msg', 'host'];
+/* Segmented's own height plus its margins (src/ui.tsx segTrack). */
+const SEG_H = 64;
 
 function AddContainer() {
   const s = useStore();
   const [hub, setHub] = React.useState(false);
+  /* The segment bar folds away once the open form has been scrolled into.
+     Choosing which form to fill happens once, at the top; reading and filling
+     it happens for the next three screens, and on a laptop those 64px were a
+     tenth of everything the form had to show itself in. Scrolling back up
+     brings it straight back, and switching segment resets it. */
+  const [deep, setDeep] = React.useState(false);
+  React.useEffect(() => { setDeep(false); }, [s.addSeg]);
+  const segFold = useSharedValue(1);
+  React.useEffect(() => { segFold.value = withTiming(deep ? 0 : 1, { duration: 170 }); }, [deep]);
+  const segStyle = useAnimatedStyle(() => ({ height: SEG_H * segFold.value, opacity: segFold.value }));
   const setup = SETUP.filter((x) => s.addSegs.includes(x.key));
   const inSetup = SETUP_KEYS.includes(s.addSeg);
   /* Something outside opened a Setup pane (e.g. "Edit property"): show it. */
@@ -149,17 +162,20 @@ function AddContainer() {
     </TouchableOpacity>
   ) : null;
   return (
+    <ScrollDeepCtx.Provider value={setDeep}>
     <View style={{ flex: 1 }}>
-      <Segmented
-        segments={segs}
-        value={value}
-        onChange={(k) => {
-          if (k !== 'setup') { s.setAddSeg(k as AddSeg); return; }
-          if (setup.length === 1) { s.setAddSeg(setup[0].key); setHub(false); return; }
-          if (!inSetup) s.setAddSeg(setup[0].key);
-          setHub(true);
-        }}
-      />
+      <Animated.View style={[{ overflow: 'hidden' }, segStyle]}>
+        <Segmented
+          segments={segs}
+          value={value}
+          onChange={(k) => {
+            if (k !== 'setup') { s.setAddSeg(k as AddSeg); return; }
+            if (setup.length === 1) { s.setAddSeg(setup[0].key); setHub(false); return; }
+            if (!inSetup) s.setAddSeg(setup[0].key);
+            setHub(true);
+          }}
+        />
+      </Animated.View>
       {/* A segment the role has no rights on is not mounted at all. */}
       {s.addSegs.includes('book') && (
         <View style={[{ flex: 1 }, pane('book') && st.hidden]}>
@@ -220,6 +236,7 @@ function AddContainer() {
         <View style={[{ flex: 1 }, pane('msg') && st.hidden]}>{back}<MessageLibrary active={!pane('msg')} /></View>
       )}
     </View>
+    </ScrollDeepCtx.Provider>
   );
 }
 

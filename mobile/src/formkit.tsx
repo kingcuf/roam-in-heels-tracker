@@ -6,14 +6,29 @@
    instead of one long container.
    LogCtx     — lets a form open its record log, which now lives behind a
    button rather than under the form. */
-import React, { createContext, useContext } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { createContext, useContext, useRef, useState } from 'react';
+import { LayoutChangeEvent, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { C, F, G } from './theme';
 import { Btn, Panel } from './ui';
 import { Rise } from './motion';
 import { SubmitCtx } from './formctx';
+import { Field } from './fields';
 
 export const LogCtx = createContext<{ open: () => void; label: string } | null>(null);
+
+/* True once the form has been scrolled off the top. FormScroll sets it;
+   FormHeader uses it to shrink out of the way. The whole point of a sticky
+   header is to stay — but a 69px block of title, links and a gold button is
+   a sixth of the window on a laptop, held there for the entire form. Once you
+   are into the form it collapses to a single line and gives the space back. */
+const DeepCtx = createContext(false);
+
+/* The same signal, offered upwards. The Add tab's own segment bar is 64px of
+   chrome above every form; once you are reading the form rather than choosing
+   which one to fill, it folds away and gives that back. Hysteresis, so a form
+   resting near the threshold cannot flicker. */
+export const ScrollDeepCtx = createContext<((deep: boolean) => void) | null>(null);
+const DEEP_IN = 90, DEEP_OUT = 30;
 
 export { SubmitCtx } from './formctx';
 
@@ -42,19 +57,37 @@ export { SubmitCtx } from './formctx';
    is NOT done, and it also has to cover the sign-in screen, where the PIN box
    and Unlock both sit under the keypad. Recorded as open, not fixed. */
 export const FormScroll = React.forwardRef<React.ComponentRef<typeof ScrollView>, React.ComponentProps<typeof ScrollView> & { onSubmit?: () => void; sticky?: boolean }>(
-  function FormScroll({ onSubmit, sticky, children, contentContainerStyle, ...rest }, ref) {
+  function FormScroll({ onSubmit, sticky, children, contentContainerStyle, onScroll, scrollEventThrottle, ...rest }, ref) {
+  /* One boolean, flipped once — not a value that re-renders the form on every
+     scroll frame. The form's own onScroll (BookingForm tracks the viewport for
+     revealCard) still runs. */
+  const deepRef = useRef(false);
+  const [deep, setDeep] = useState(false);
+  const tell = useContext(ScrollDeepCtx);
   return (
     <SubmitCtx.Provider value={onSubmit || null}>
-      <ScrollView
-        ref={ref}
-        keyboardShouldPersistTaps="handled"
-        stickyHeaderIndices={sticky ? [0] : undefined}
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-        contentContainerStyle={[{ padding: 14, paddingBottom: 60 }, contentContainerStyle]}
-        {...rest}
-      >
-        {children}
-      </ScrollView>
+      <DeepCtx.Provider value={deep}>
+        <ScrollView
+          ref={ref}
+          keyboardShouldPersistTaps="handled"
+          /* Dragging the form puts the keyboard away: on a phone the keypad
+             covers a third of a form you are trying to read. */
+          keyboardDismissMode="on-drag"
+          stickyHeaderIndices={sticky ? [0] : undefined}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          contentContainerStyle={[{ padding: 14, paddingBottom: 60 }, contentContainerStyle]}
+          scrollEventThrottle={scrollEventThrottle ?? 16}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            const d = deepRef.current ? y > DEEP_OUT : y > DEEP_IN;
+            if (d !== deepRef.current) { deepRef.current = d; setDeep(d); tell?.(d); }
+            onScroll?.(e);
+          }}
+          {...rest}
+        >
+          {children}
+        </ScrollView>
+      </DeepCtx.Provider>
     </SubmitCtx.Provider>
   );
 });
@@ -74,27 +107,58 @@ export function FormHeader({ title, sub, onSave, saveTitle, saveDisabled, saveKi
   onClear: () => void; clearTitle?: string;
 }) {
   const log = useContext(LogCtx);
+  const deep = useContext(DeepCtx);
+  /* On a phone one line holds a title and one button, not a title, two links
+     and a button — collapsed, the links step aside and come back the moment
+     you scroll to the top, which is where they were always used from. */
+  const [w, setW] = useState(0);
+  const roomy = w === 0 || w >= 520;
   /* Compact and pinned (FormScroll makes it sticky): the title and Save stay
      in reach however far down the form you are; History and Clear are quiet
-     text links, so the one gold button is the only thing competing for a tap. */
+     text links, so the one gold button is the only thing competing for a tap.
+
+     Two heights. At the top of the form it is a title with its links beneath.
+     Once you scroll in, the same things fold onto one line — the title drops
+     to a label, the links sit beside it, Save keeps its place — and roughly a
+     third of the pinned block goes back to the form. Nothing is taken away,
+     so Save and History are no further than they ever were. */
+  const links = (
+    <>
+      {sub ? <Text style={st.sub} numberOfLines={1}>{sub}</Text> : null}
+      {log ? (
+        <TouchableOpacity onPress={log.open} hitSlop={8} accessibilityRole="button">
+          <Text style={st.link}>☰ History</Text>
+        </TouchableOpacity>
+      ) : null}
+      <TouchableOpacity onPress={onClear} hitSlop={8} accessibilityRole="button">
+        <Text style={[st.link, { color: C.bark }]}>{clearTitle}</Text>
+      </TouchableOpacity>
+    </>
+  );
+  const save = showSave
+    ? <Btn title={saveTitle} kind={saveKind || 'primary'} onPress={onSave} disabled={saveDisabled}
+        style={[st.btn, st.save, deep && st.btnTight]} />
+    : null;
+  if (deep) {
+    return (
+      <View style={[st.headWrap, st.headWrapTight]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+        <View style={st.head}>
+          <Text style={st.h2Tight} numberOfLines={1}>{title}</Text>
+          {roomy ? <View style={[st.links, { marginTop: 0, flexShrink: 1 }]}>{links}</View> : null}
+          <View style={{ flex: 1 }} />
+          {save}
+        </View>
+      </View>
+    );
+  }
   return (
-    <View style={st.headWrap}>
+    <View style={st.headWrap} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
       <View style={st.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.h2} numberOfLines={1}>{title}</Text>
-          <View style={st.links}>
-            {sub ? <Text style={st.sub} numberOfLines={1}>{sub}</Text> : null}
-            {log ? (
-              <TouchableOpacity onPress={log.open} hitSlop={8} accessibilityRole="button">
-                <Text style={st.link}>☰ History</Text>
-              </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity onPress={onClear} hitSlop={8} accessibilityRole="button">
-              <Text style={[st.link, { color: C.bark }]}>{clearTitle}</Text>
-            </TouchableOpacity>
-          </View>
+          <View style={st.links}>{links}</View>
         </View>
-        {showSave ? <Btn title={saveTitle} kind={saveKind || 'primary'} onPress={onSave} disabled={saveDisabled} style={[st.btn, st.save]} /> : null}
+        {save}
       </View>
     </View>
   );
@@ -125,9 +189,35 @@ export function FormFooter({ onSave, saveTitle, saveDisabled, saveKind, showSave
   );
 }
 
-export function FormCard({ title, note, step, children, i = 0 }: {
+/* A card's fields flow two to a line once there is room for two.
+
+   One field per line is right on a phone and wasteful on a laptop: a date
+   picker 1,150 px wide tells you nothing a 560 px one does not, and the form
+   ran to three screens of scrolling because of it. Each field becomes a cell
+   that wants half the line but will not go under 280 px — so a phone stacks
+   them exactly as before, and nothing had to be marked up per screen size.
+
+   Only a Field pairs up. Everything else a card holds — a row that is already
+   two fields wide, a banner, a button, a block of its own — keeps the whole
+   line, so nothing can be halved by accident. A Field whose content needs the
+   full width anyway (a unit picker with its photo, a row of six channel chips)
+   takes `span`. */
+const HALF_TYPES = new Set<any>([Field]);
+export function FormCard({ title, note, step, children, i = 0, grid = true }: {
   title: string; note?: string; step?: number; children: React.ReactNode; i?: number;
+  /* Off for a card that lays itself out — a list, a table, its own rows. */
+  grid?: boolean;
 }) {
+  const kids = React.Children.toArray(children).filter(Boolean);
+  const body = !grid ? children : (
+    <View style={st.grid}>
+      {kids.map((c, k) => {
+        const el: any = c;
+        const full = !React.isValidElement(el) || !HALF_TYPES.has(el.type) || (el.props as any)?.span;
+        return <View key={el?.key ?? k} style={full ? st.cellFull : st.cell}>{c}</View>;
+      })}
+    </View>
+  );
   return (
     <Rise i={i}>
       <Panel>
@@ -138,7 +228,7 @@ export function FormCard({ title, note, step, children, i = 0 }: {
             {note ? <Text style={st.cNote}>{note}</Text> : null}
           </View>
         </View>
-        {children}
+        {body}
       </Panel>
     </Rise>
   );
@@ -157,6 +247,9 @@ const st = StyleSheet.create({
     marginHorizontal: -14, marginTop: -14, marginBottom: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10,
     backgroundColor: '#F8F0E6', zIndex: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(185,128,54,0.10)',
   },
+  headWrapTight: { paddingTop: 7, paddingBottom: 7, marginBottom: 8 },
+  h2Tight: { fontSize: 15, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.2, flexShrink: 0 },
+  btnTight: { paddingVertical: 7, paddingHorizontal: 18 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   h2: { fontSize: 22, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.5 },
   links: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 3, flexWrap: 'wrap' },
@@ -195,5 +288,10 @@ const st = StyleSheet.create({
   cTitle: { fontFamily: F.xbold, fontSize: 15, color: C.ink, letterSpacing: -0.2 },
   cNote: { fontFamily: F.med, fontSize: 11.5, color: C.muted, marginTop: 2, lineHeight: 16 },
   two: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 },
+  /* flexBasis 48% + a 280 floor: two per line when the card is wide enough for
+     two real fields, one per line on a phone, and never three. */
+  cell: { flexGrow: 1, flexBasis: '48%', minWidth: 280, maxWidth: '100%' },
+  cellFull: { flexBasis: '100%', width: '100%' },
   col: { flexGrow: 1, flexBasis: 240 },
 });
