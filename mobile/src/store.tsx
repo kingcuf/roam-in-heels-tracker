@@ -33,8 +33,11 @@ export const TAB_STUDIO: Record<Tab, Studio> = {
    exists elsewhere in the app, the section opens the real thing. */
 export type MktSeg = 'camp' | 'enq' | 'chan' | 'price';
 /* The Analytics studio's rooms. 'report' is the Dashboard that used to BE
-   the whole studio; the other three are the books behind its figures. */
-export type AnaSeg = 'report' | 'ledger' | 'blog' | 'elog';
+   the whole studio; the other four are what its figures are read from — the
+   ledger, the stay calendar, and the two logs. 'cal' is the same screen
+   Operations carries under its own 'cal' tab, mounted again here; the two are
+   separate pieces of state and never move each other. */
+export type AnaSeg = 'report' | 'ledger' | 'cal' | 'blog' | 'elog';
 export type ConSeg = 'social' | 'photo' | 'tpl';
 export type AddSeg = 'book' | 'exp' | 'sav' | 'prop' | 'inv' | 'msg' | 'host';
 // Retained: identifies which log a pending edit came from, and which log block

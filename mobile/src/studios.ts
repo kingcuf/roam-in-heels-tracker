@@ -33,7 +33,7 @@ export const STUDIOS: Record<Studio, StudioMeta> = {
     key: 'analytics',
     name: 'Analytics Studio',
     short: 'Analytics',
-    blurb: 'What the numbers say — the report, the ledger, and the books behind them.',
+    blurb: 'What the numbers say — the report, the ledger, the calendar, and the books behind them.',
     shell: false,
   },
   marketing: {
@@ -64,13 +64,20 @@ export const OPS_TABS: { key: Tab; label: string }[] = [
 ];
 
 /* The Analytics tab bar. The Report is the studio's front room; the Ledger
-   says where the money actually is, and the two logs are the books every
-   figure in both is read from. Gated per tab in App.tsx: a person who may not
-   see cash does not get the Ledger, and the logs follow the same metric
-   rights the Report's own cards do. */
+   says where the money actually is, the Calendar is the same stays the
+   figures were earned from, laid out in time, and the two logs are the books
+   every figure is read from. Gated per tab in App.tsx: a person who may not
+   see cash does not get the Ledger, and the rest follow the same metric
+   rights the Report's own cards do.
+
+   The Calendar is the same screen Operations carries, mounted a second time
+   here rather than shared: its view, month and unit are all local state, so
+   two copies keep their own place — Operations stays on this week's arrivals
+   while Analytics sits on the month being read about. */
 export const ANA_TABS: { key: AnaSeg; label: string; right: string }[] = [
   { key: 'report', label: 'Report', right: '' },
   { key: 'ledger', label: 'Ledger', right: 'metric.cash' },
+  { key: 'cal', label: 'Calendar', right: 'metric.bookings' },
   { key: 'blog', label: 'Bookings', right: 'metric.bookings' },
   { key: 'elog', label: 'Expenses', right: 'metric.expenses' },
 ];

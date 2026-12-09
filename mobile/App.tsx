@@ -380,14 +380,20 @@ function Root() {
           </View>
         </TabStage>
 
-        {/* Analytics: the Report plus the books behind it. All four panes stay
+        {/* Analytics: the Report plus the books behind it. All five panes stay
             mounted, so a scrolled log or a half-typed search survives a glance
-            at the Ledger — the same rule Operations and Marketing follow. */}
+            at the Ledger — the same rule Operations and Marketing follow.
+            The Calendar here is a second, independent CalendarScreen: it keeps
+            its own view, month and unit, so reading the year in Analytics
+            doesn't move the one Operations is working from. */}
         <TabStage active={s.studio === 'analytics'}>
           <View style={{ flex: 1 }}>
             <View style={[{ flex: 1 }, anaSeg !== 'report' && st.hidden]}><Dashboard /></View>
             {s.can('metric.cash') && (
               <View style={[{ flex: 1 }, anaSeg !== 'ledger' && st.hidden]}><LedgerScreen /></View>
+            )}
+            {s.can('metric.bookings') && (
+              <View style={[{ flex: 1 }, anaSeg !== 'cal' && st.hidden]}><CalendarScreen /></View>
             )}
             {s.can('metric.bookings') && (
               <View style={[{ flex: 1 }, anaSeg !== 'blog' && st.hidden]}><LogsScreen which="blog" /></View>
