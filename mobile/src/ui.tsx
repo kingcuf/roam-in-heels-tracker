@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { C, F, G, inr } from './theme';
 import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { CountUp, Glass, GoldFill, GreenFill, Tilt3D } from './motion';
+import { COARSE, CountUp, Glass, GoldFill, GreenFill, Tilt3D } from './motion';
 
 const APressable = Reanimated.createAnimatedComponent(Pressable);
 const SPRING = { damping: 16, stiffness: 200, mass: 0.6 };
@@ -482,7 +482,7 @@ export function Segmented({ segments, value, onChange }: {
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View style={st.segTrack} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 ? <Reanimated.View style={[st.segPill, { width: segW }, pill]} /> : null}
+      {w > 0 ? <Reanimated.View style={[st.segPill, COARSE && st.segPillFlat, { width: segW }, pill]} /> : null}
       {segments.map((sg) => {
         const active = sg.key === value;
         return (
@@ -588,6 +588,17 @@ const st = StyleSheet.create({
   segPill: {
     position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: '#fff',
     shadowColor: G.shadow, shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
+  },
+  /* No shadow on a phone browser, and that is the whole fix for the pale
+     block that appeared across the tabs after every switch. A shadow on an
+     element Chrome slides on the compositor has to be re-rasterised as it
+     moves, and on Android it leaves the rasterised region behind as a hard
+     square of haze over whatever it crossed. The proof was in the same app:
+     the bottom tab bar's highlight slides exactly like this one and never
+     smeared — it has no shadow. A hairline keeps the pill raised instead. */
+  segPillFlat: {
+    shadowOpacity: 0, shadowRadius: 0, shadowOffset: { width: 0, height: 0 }, elevation: 0,
+    borderWidth: 1, borderColor: 'rgba(185,128,54,0.16)',
   },
   seg: {
     flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexDirection: 'row',

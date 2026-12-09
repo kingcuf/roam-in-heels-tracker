@@ -23,7 +23,7 @@ const WEB = Platform.OS === 'web';
 /* A phone or tablet browser: no hover, a finger rather than a pointer. Read
    once — it does not change under a running page, and asking per render would
    cost a layout. */
-const COARSE = WEB && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+export const COARSE = WEB && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 const SPRING = { damping: 16, stiffness: 180, mass: 0.7 };
 
