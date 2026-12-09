@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, G, inr } from '../theme';
 import { useStore } from '../store';
@@ -107,6 +108,15 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
   const [colf, setColf] = useState<Record<number, string>>({});
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  /* Full screen. On a phone this table gets six rows: the studio bar, the
+     segment bar, the title, the search box and the filter chips are all above
+     it and the pager and the tab bar below, and what is left of a 640px window
+     is about 300px. A log is the one screen here you read rather than fill in,
+     and reading 519 rows six at a time is not reading. Expanded it is a Modal,
+     so it covers the tab bar too — the one thing an in-place layout cannot do
+     — and the same table, with the same search, filters, sort and page, simply
+     has the whole screen. Close puts it back exactly where it was. */
+  const [full, setFull] = useState(false);
   const [wide, setWide] = useState(false);          // false = key columns only
   const [sortCol, setSortCol] = useState<number | null>(null);   // null = newest first
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
@@ -299,11 +309,11 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
     </View>
   );
 
-  return (
+  const body = (
     <View style={{ flex: 1, padding: 14 }}>
       <View style={st.head}>
         <View style={{ flex: 1 }}>
-          <Text style={st.h2}>{title}</Text>
+          <Text style={st.h2} numberOfLines={1}>{title}</Text>
           {block ? (
             <Text style={st.sub}>
               {narrowed
@@ -313,7 +323,18 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
             </Text>
           ) : null}
         </View>
-        <Btn title="↻" kind="mini" onPress={() => s.reloadLogs()} />
+        <View style={st.headBtns}>
+          {/* Labelled, not a lone glyph: the one control on this screen that
+              changes how much of it you can see should say so. */}
+          <Pressable
+            onPress={() => setFull((v) => !v)}
+            style={[st.tool, full && st.toolOn]}
+            accessibilityLabel={full ? 'Leave full screen' : 'Open the log full screen'}
+          >
+            <Text style={[st.toolT, full && st.toolTOn]}>{full ? '✕  Close' : '⤢  Full screen'}</Text>
+          </Pressable>
+          <Btn title="↻" kind="mini" onPress={() => s.reloadLogs()} />
+        </View>
       </View>
 
       {/* ── toolbar ── search, how much of the table to show, filters ── */}
@@ -529,6 +550,21 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
       </Sheet>
     </View>
   );
+
+  /* Mounted in place, or over everything. One component either way, so the
+     search text, the filters, the sort and the page you were on all survive
+     the trip in both directions — it is the same table, given more room. */
+  if (!full) return body;
+  return (
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
+      <View style={{ flex: 1 }}>
+        {/* A Modal is its own window: without the app's own field behind it
+            the table would open onto bare white. */}
+        <LinearGradient colors={[G.bgTop, G.bgMid, G.bgBot]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>{body}</SafeAreaView>
+      </View>
+    </Modal>
+  );
 }
 
 const previewTitle = (which: string, o: LogRow) => {
@@ -611,7 +647,8 @@ function fmtCell(header: string, v: any): string {
 }
 
 const st = StyleSheet.create({
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, gap: 10 },
+  headBtns: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   h2: { fontSize: 25, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.6 },
   sub: { fontSize: 12, color: C.muted, fontFamily: F.semi, marginTop: 2 },
 
