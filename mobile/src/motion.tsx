@@ -20,6 +20,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { G, groupINR } from './theme';
 
 const WEB = Platform.OS === 'web';
+/* A phone or tablet browser: no hover, a finger rather than a pointer. Read
+   once — it does not change under a running page, and asking per render would
+   cost a layout. */
+const COARSE = WEB && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 const SPRING = { damping: 16, stiffness: 180, mass: 0.7 };
 
 /* ── Backdrop ── */
@@ -68,6 +73,12 @@ export function Glass({ children, style, radius = 22, strong, padding }: {
   children?: React.ReactNode; style?: StyleProp<ViewStyle>; radius?: number; strong?: boolean; padding?: number;
 }) {
   const fill = strong ? G.glassHi : G.glass;
+  /* Real blur costs a re-blur of everything behind this surface on every
+     frame it moves over. On a desktop GPU that is free; on a phone it is the
+     scroll budget, and the header and tab bar float over the one thing that
+     scrolls. Coarse pointer -> no blur, and the fill carries the frosting on
+     its own at 82% white. */
+  const blur = WEB && strong && !COARSE;
   /* Layout props on `style` describe the content, so they belong on the inner
      view — otherwise e.g. Panel style={{ alignItems: 'center' }} does nothing. */
   const flat: any = StyleSheet.flatten(style) || {};
@@ -90,13 +101,13 @@ export function Glass({ children, style, radius = 22, strong, padding }: {
           { borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: G.glassEdge },
           /* Real blur only on the few chrome surfaces (header, tab bar): on
              every card it multiplied repaint cost for no visible gain. */
-          WEB && strong ? ({ backdropFilter: 'blur(18px) saturate(160%)', WebkitBackdropFilter: 'blur(18px) saturate(160%)' } as any) : null,
+          blur ? ({ backdropFilter: 'blur(18px) saturate(160%)', WebkitBackdropFilter: 'blur(18px) saturate(160%)' } as any) : null,
         ]}
         pointerEvents="none"
       >
         {/* Real blur is web-only (backdrop-filter above); native uses a
             brighter translucent fill — see Backdrop for why no BlurView. */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: WEB && strong ? fill : G.glassHi }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? fill : G.glassHi }]} />
         {/* top sheen */}
         <LinearGradient
           colors={['rgba(255,255,255,0.65)', 'rgba(255,255,255,0)']}

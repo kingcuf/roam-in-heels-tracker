@@ -86,7 +86,7 @@ export const FormScroll = React.forwardRef<React.ComponentRef<typeof ScrollView>
             sticky ? { paddingTop: 0 } : null,
             contentContainerStyle,
           ]}
-          scrollEventThrottle={scrollEventThrottle ?? 16}
+          scrollEventThrottle={scrollEventThrottle ?? 32}
           onScroll={(e) => {
             const y = e.nativeEvent.contentOffset.y;
             const d = deepRef.current ? y > DEEP_OUT : y > DEEP_IN;

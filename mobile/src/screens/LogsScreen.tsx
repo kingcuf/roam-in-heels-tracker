@@ -233,6 +233,10 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
   const grow = viewW > baseW + 1 ? Math.min(viewW / baseW, 2.2) : 1;
   const colW = (i: number) => Math.floor((i === -1 ? ID_W : KIND_W[kindOf(headers[i])]) * grow);
   const totalW = Math.round(baseW * grow);
+  /* Only the two edge fades read the offset, and each is a yes/no. Storing
+     the pixel meant every scroll event re-rendered the whole table — fifty
+     rows of nine cells — which is what made dragging it sideways stutter.
+     Store what is actually used instead: two booleans that change twice. */
   const moreR = totalW - viewW - hx > 6;
   const moreL = hx > 6;
 
@@ -414,7 +418,11 @@ export default function LogsScreen({ which, embedded }: { which: 'blog' | 'elog'
                 style={pageRows.length ? { flex: 1 } : undefined}
                 contentContainerStyle={{ flexGrow: 1, alignItems: 'stretch' }}
                 scrollEventThrottle={32}
-                onScroll={(e) => setHx(e.nativeEvent.contentOffset.x)}
+                onScroll={(e) => {
+                  const x = e.nativeEvent.contentOffset.x;
+                  const l = x > 6, r = totalW - viewW - x > 6;
+                  if (l !== moreL || r !== moreR) setHx(x);
+                }}
                 onLayout={(e: LayoutChangeEvent) => setViewW(e.nativeEvent.layout.width)}
               >
                 <View style={{ minWidth: totalW, flexGrow: 1 }}>

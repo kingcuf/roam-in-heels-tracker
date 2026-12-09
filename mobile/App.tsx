@@ -126,7 +126,6 @@ const hostSub = (s: ReturnType<typeof useStore>) => {
 };
 const SETUP_KEYS: AddSeg[] = ['prop', 'inv', 'msg', 'host'];
 /* Segmented's own height plus its margins (src/ui.tsx segTrack). */
-const SEG_H = 64;
 
 function AddContainer({ deep }: { deep: boolean }) {
   const s = useStore();
@@ -137,9 +136,6 @@ function AddContainer({ deep }: { deep: boolean }) {
      tenth of everything the form had to show itself in. Scrolling back up
      brings it straight back, and switching segment resets it. The flag is
      Root's — it folds the studio header on the same signal. */
-  const segFold = useSharedValue(1);
-  React.useEffect(() => { segFold.value = withTiming(deep ? 0 : 1, { duration: 170 }); }, [deep]);
-  const segStyle = useAnimatedStyle(() => ({ height: SEG_H * segFold.value, opacity: segFold.value }));
   const setup = SETUP.filter((x) => s.addSegs.includes(x.key));
   const inSetup = SETUP_KEYS.includes(s.addSeg);
   /* Something outside opened a Setup pane (e.g. "Edit property"): show it. */
@@ -162,7 +158,10 @@ function AddContainer({ deep }: { deep: boolean }) {
   ) : null;
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={[{ overflow: 'hidden' }, segStyle]}>
+      {/* Folds in one step, like the studio header above it: the two move
+          together, and a height animated frame by frame is a full page layout
+          per frame on a phone — the opposite of what folding them is for. */}
+      <View style={deep ? st.hidden : null}>
         <Segmented
           segments={segs}
           value={value}
@@ -173,7 +172,7 @@ function AddContainer({ deep }: { deep: boolean }) {
             setHub(true);
           }}
         />
-      </Animated.View>
+      </View>
       {/* A segment the role has no rights on is not mounted at all. */}
       {s.addSegs.includes('book') && (
         <View style={[{ flex: 1 }, pane('book') && st.hidden]}>
@@ -247,11 +246,14 @@ function Root() {
      move — another tab, another studio, another segment — resets it. */
   const [deep, setDeep] = React.useState(false);
   React.useEffect(() => { setDeep(false); }, [s.tab, s.studio, s.addSeg]);
-  const hdrFold = useSharedValue(1);
-  const [hdrH, setHdrH] = React.useState(0);
-  React.useEffect(() => { hdrFold.value = withTiming(deep ? 0 : 1, { duration: 170 }); }, [deep]);
-  const hdrStyle = useAnimatedStyle(() =>
-    (hdrH ? { height: hdrH * hdrFold.value, opacity: hdrFold.value } : { opacity: 1 }));
+  /* The studio header folds without animating, and that is deliberate. It is
+     a Glass `strong` surface — the one kind that carries a real backdrop blur
+     — and Chrome paints a blurred backdrop as a hard-edged SQUARE of the
+     element's box whenever an ancestor is being animated. Folding it with an
+     animated height left a pale rectangle sitting across the segment bar
+     below, for as long as the page stayed up. Nothing inside Glass fixes it;
+     the animated ancestor is the trigger. It takes the height in one step
+     instead, which is also one layout instead of twenty. */
 
   if (s.booting) {
     return (
@@ -368,10 +370,7 @@ function Root() {
           </View>
         </Glass>
       ) : deepPage ? null : (
-        <Animated.View
-          style={[{ overflow: 'hidden' }, hdrStyle]}
-          onLayout={(e) => { if (!hdrH) setHdrH(e.nativeEvent.layout.height); }}
-        >
+        <View style={deep ? st.hidden : null}>
         <Glass style={st.header} radius={26} strong>
           <View style={st.headerRow}>
             {canGoHome ? (
@@ -392,7 +391,7 @@ function Root() {
             {meta?.shell ? null : refreshBtn}
           </View>
         </Glass>
-        </Animated.View>
+        </View>
       )}
 
       {/* Every studio, and every container inside Operations, stays mounted:
