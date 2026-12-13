@@ -54,11 +54,25 @@ export const RIGHTS = [
   { key: 'users.manage',     group: 'Users',      label: 'Create users & edit role rights' },
 ];
 const RIGHT_KEYS = new Set(RIGHTS.map((r) => r.key));
-/* Caretaker and Host were added with the inspections feature (migration
-   0017). Neither holds logs.read or ids.view, so neither can reach the book or
-   a guest's identity document; a Caretaker shoots the flat, a Host watches
-   their own. */
-export const ROLES = ['Admin', 'Manager', 'Viewer', 'Caretaker', 'Host'];
+/* What a role IS lives in the roles table — a migration puts it there with
+   its rights, and the Rights screen edits it. So the question "is this a real
+   role?" is asked of that table, never of a list kept here by hand. A list
+   here is a second source of truth that a migration cannot reach: migration
+   0018 added Caretaker Manager to the table, the constant stayed as it was,
+   and creating that user was refused by a server that could see the role on
+   its own Rights screen. Only 'Admin' is named in code below, because Admin
+   alone carries behaviour (every right, no manager, no unit scope) rather
+   than just a row. */
+async function knownRoles(env) {
+  const { results } = await env.DB.prepare('SELECT name FROM roles ORDER BY sort').all();
+  const names = (results || []).map((r) => String(r.name));
+  /* An empty roles table would otherwise lock everyone out of user admin. */
+  return names.length ? names : ['Admin'];
+}
+async function checkRole(env, role) {
+  const names = await knownRoles(env);
+  if (!names.includes(role)) deny('Role must be one of: ' + names.join(', '));
+}
 /* Rights a single user may have overridden on top of their role. */
 export const METRIC_KEYS = ['metric.money', 'metric.cash', 'metric.bookings', 'metric.expenses'];
 
@@ -313,7 +327,7 @@ export async function addUser(env, me, d) {
   const pin = String(d.pin || '');
   if (!PIN_RE.test(pin)) deny('PIN must be 4–8 digits');
   const role = String(d.role || '');
-  if (!ROLES.includes(role)) deny('Role must be one of: ' + ROLES.join(', '));
+  await checkRole(env, role);
   const managerId = parseManager(role, d.managerId);
   if (managerId !== null) await checkManager(env, managerId, null);
   const scope = await checkScope(env, role, d.propertyScope);
@@ -331,7 +345,7 @@ export async function updateUser(env, me, row, d) {
   const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row).first();
   if (!u) deny('User not found');
   const role = d.role === undefined ? u.role : String(d.role);
-  if (!ROLES.includes(role)) deny('Role must be one of: ' + ROLES.join(', '));
+  await checkRole(env, role);
   const active = d.active === undefined ? !!u.active : !!(d.active === true || d.active === 1 || d.active === '1');
   /* Stops an admin demoting or deactivating the account they are signed in
      with, which would lock them out of this screen mid-edit. */
@@ -384,7 +398,7 @@ export async function changePin(env, me, d) {
 
 export async function setRoleRights(env, d) {
   const role = String(d.role || '');
-  if (!ROLES.includes(role)) deny('Unknown role');
+  await checkRole(env, role);
   if (role === 'Admin') deny('Admin always has every right');
   const rights = [...new Set((Array.isArray(d.rights) ? d.rights : []).filter((k) => RIGHT_KEYS.has(k)))];
   await env.DB.prepare('UPDATE roles SET rights = ? WHERE name = ?').bind(JSON.stringify(rights), role).run();

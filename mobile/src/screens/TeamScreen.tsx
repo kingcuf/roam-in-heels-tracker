@@ -377,7 +377,23 @@ type UsersData = { users: UserRow[]; roles: RoleRow[]; catalog: Catalog };
    set in Stay Ready's Team tab, not here: this screen does not edit it and
    leaves whatever is already set untouched (the API only changes the scope
    when `propertyScope` is sent). */
-const ROLES = ['Admin', 'Manager', 'Caretaker Manager', 'Caretaker', 'Host', 'Viewer'];
+/* The roles come from the server, which reads them from the roles table —
+   the same table the Rights tab edits. A list written out here would be a
+   second source of truth, and the server validates against the first one: a
+   role missing from this list cannot be picked, and a role here that the
+   server does not know is refused on save. FALLBACK is only for the moment
+   before the first load answers. */
+const FALLBACK_ROLES = ['Admin', 'Manager', 'Viewer'];
+
+/* What the role means, in the words of what the person will be able to do. */
+const ROLE_HINT: Record<string, string> = {
+  Admin: 'Admins change data directly and manage users.',
+  Manager: "Managers approve their team's requests; their own changes go to an admin.",
+  Viewer: 'Viewers see what their rights allow; their changes need approval.',
+  Caretaker: 'Caretakers only get the Caretaker studio: photograph a flat after cleaning and flag what is running out.',
+  'Caretaker Manager': 'The same studio as a Caretaker, across every flat rather than an assigned few.',
+  Host: 'Hosts watch their own units. They cannot open the book or a guest\u2019s ID.',
+};
 const ANY_ADMIN = 'Any admin (owner)';
 const EMPTY_USER = { id: 0, username: '', pin: '', role: 'Viewer', manager: '', active: 'Active' };
 
@@ -469,11 +485,11 @@ function Users() {
           <Field label="PIN" req={isNew} hint={isNew ? '4–8 digits. Share it with the user privately.' : 'Leave blank to keep their current PIN.'}>
             <TxtInput value={form.pin} onChange={(v) => set('pin')(v.replace(/\D/g, '').slice(0, 8))} keyboardType="numeric" placeholder={isNew ? '' : '••••'} />
           </Field>
-          <Field label="Role" req hint={
-            form.role === 'Admin' ? 'Admins change data directly and manage users.' :
-            form.role === 'Manager' ? 'Managers approve their team\'s requests; their own changes go to an admin.' :
-            'Viewers see what their rights allow; their changes need approval.'}>
-            <SelectField title="Role" value={form.role} options={ROLES}
+          <Field label="Role" req hint={ROLE_HINT[form.role] || 'This role sees what its rights allow.'}>
+            <SelectField title="Role" value={form.role}
+              options={(data?.roles || []).map((r) => r.name).filter(Boolean).length
+                ? (data as UsersData).roles.map((r) => r.name)
+                : FALLBACK_ROLES}
               onChange={(v) => setForm((f) => (f ? { ...f, role: v, manager: v === 'Admin' ? '' : f.manager } : f))} />
           </Field>
           {form.role !== 'Admin' && (
