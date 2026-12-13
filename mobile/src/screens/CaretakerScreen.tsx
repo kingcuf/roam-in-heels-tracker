@@ -179,7 +179,7 @@ export default function CaretakerScreen() {
     try {
       await api.submitInspection(s.pin, roundId);
       setStatus('submitted');
-      toast('Sent — thank you', true);
+      toast('Work done — thank you', true);
     } catch (e: any) {
       toast(e?.message || 'Could not send', false);
     } finally { setSaving(false); }
@@ -248,8 +248,8 @@ export default function CaretakerScreen() {
         {sent ? (
           <View style={st.sent}>
             <Text style={st.sentTick}>✓</Text>
-            <Text style={st.sentT}>Sent for today</Text>
-            <Text style={st.sentS}>Nothing more to do in this flat.</Text>
+            <Text style={st.sentT}>Work done</Text>
+            <Text style={st.sentS}>Your photos have gone to the office.</Text>
           </View>
         ) : null}
 
@@ -295,7 +295,7 @@ export default function CaretakerScreen() {
             style={({ pressed }: any) => [st.big, st.bigSend, !ready && st.bigOff, pressed && ready && st.pressed]}
           >
             <Text style={[st.bigT, !ready && st.bigTOff]}>
-              {saving ? 'Sending…' : 'Send to manager'}
+              {saving ? 'Sending…' : '✓  Work done'}
             </Text>
           </Pressable>
         ) : null}

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator, BackHandler, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+} from 'react-native';
 import { C, F, G, inr } from '../theme';
 import { Btn, Shimmer, ShimmerCard, useToast } from '../ui';
 import { Ticket, TicketKind, useStore } from '../store';
@@ -125,7 +127,7 @@ export default function ActionScreen() {
   /* A request raised by a Manager changes nothing until approved, so the page
      keeps a receipt on top and every affected row says it is waiting. */
   const [sent, setSent] = useState<{ msg: string; ids: number[] } | null>(null);
-  useEffect(() => { setSent(null); setSelPay({}); setPayCh('All'); }, [page]);
+  useEffect(() => { setSent(null); setSelPay({}); setPayCh('All'); setCard(null); }, [page]);
   const reqFor = (kind: TicketKind, row: number | string): Ticket | null => {
     const t = s.ticketFor(kind, row);
     return t && t.status === 'pending' ? t : null;
@@ -156,7 +158,11 @@ export default function ActionScreen() {
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [page]);
   useEffect(() => {
     if (!page) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage(null); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      /* A report card is a page within the page: back closes it first. */
+      if (cardRef.current) { setCard(null); return true; }
+      setPage(null); return true;
+    });
     return () => sub.remove();
   }, [page]);
 
@@ -196,6 +202,14 @@ export default function ActionScreen() {
      not. Anyone who can see a round sees this; a Host sees only their own
      flats, because the server scopes it rather than this screen. */
   const [clean, setClean] = useState<{ date: string; units: CleanUnit[] }>({ date: '', units: [] });
+  /* The open report card. One round, loaded on demand: the photos are the
+     point of it and there is no reason to pull four flats' worth to show
+     one. null = the list. */
+  const [card, setCard] = useState<{ unit: CleanUnit; data: any } | null>(null);
+  /* The hardware-back listener is registered once; a ref keeps it honest
+     about whether a card is open without re-registering on every change. */
+  const cardRef = useRef<typeof card>(null);
+  useEffect(() => { cardRef.current = card; }, [card]);
   const canSeeClean = s.can('inspection.view');
   const shortAll = clean.units.flatMap((u) => u.short.map((x) => ({ ...x, property: u.property })));
   const outAll = shortAll.filter((x) => x.state === 'out').length;
@@ -225,6 +239,18 @@ export default function ActionScreen() {
       .catch(() => {});       // on failure the tile simply reads as nothing yet
     return () => { live = false; };
   }, [s.pin, canSeeClean, page === 'clean']);
+
+  async function openCard(u: CleanUnit) {
+    if (!u.id) return;
+    setCard({ unit: u, data: null });                 // the card opens straight away
+    try {
+      const d = await api.inspection(s.pin, u.id);
+      setCard((c) => (c && c.unit.property === u.property ? { unit: u, data: d } : c));
+    } catch (e: any) {
+      toast(e?.message || 'Could not open the round', false);
+      setCard(null);
+    }
+  }
 
   /* ── writes ── */
   const selRows = pay.list.filter((p) => selPay[p.row] && !reqFor('payout', p.row));
@@ -344,11 +370,13 @@ export default function ActionScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={st.head}>
-          <TouchableOpacity onPress={() => setPage(null)} style={st.back} activeOpacity={0.6} hitSlop={10} accessibilityLabel="Back">
+          <TouchableOpacity onPress={() => (card ? setCard(null) : setPage(null))} style={st.back} activeOpacity={0.6} hitSlop={10} accessibilityLabel="Back">
             <Text style={st.backTxt}>‹</Text>
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={st.headTitle} numberOfLines={1}>{TITLE[page]}</Text>
+            <Text style={st.headTitle} numberOfLines={1}>
+              {card ? (unitNo(card.unit.property) || card.unit.property) : TITLE[page]}
+            </Text>
             <Text style={[st.headSub, { color: tone.ink }]} numberOfLines={1}>{subline}{prop !== 'All' ? ' · ' + prop : ''}</Text>
           </View>
           {headRight}
@@ -503,15 +531,17 @@ export default function ActionScreen() {
             <LowRow key={'low' + i.r} i={i} onAdd={() => addStock(i)} />
           ))}
 
-          {page === 'clean' && (
+          {page === 'clean' && (card ? (
+            <CleanCard c={card} pin={s.pin} onBack={() => setCard(null)} />
+          ) : (
             <View>
               {/* Not-done first: this page is read to find out what still
                   needs chasing, not to admire the flats that are finished. */}
               {[...clean.units].sort((a, b) => rank(a) - rank(b)).map((u) => (
-                <CleanRow key={'cl' + u.property} u={u} />
+                <CleanRow key={'cl' + u.property} u={u} onOpen={u.id ? () => openCard(u) : undefined} />
               ))}
             </View>
-          )}
+          ))}
 
           {page === 'enq' && (() => {
             const list = enq.all.filter((e) => e.status === enqTab);
@@ -1192,13 +1222,14 @@ const CLEAN_STATE: Record<CleanUnit['status'], string> = {
   none: 'Not started', open: 'In progress', submitted: 'Done', approved: 'Approved', rework: 'Sent back',
 };
 
-function CleanRow({ u }: { u: CleanUnit }) {
+function CleanRow({ u, onOpen }: { u: CleanUnit; onOpen?: () => void }) {
   const p = u.need ? Math.max(0, Math.min(1, u.done / u.need)) : 0;
   const late = u.status === 'none';
   const part = u.status === 'open';
   const tint = late ? C.red : part ? C.amber : C.green;
+  const Box: any = onOpen ? TouchableOpacity : View;
   return (
-    <View style={st.row}>
+    <Box style={st.row} onPress={onOpen} activeOpacity={0.75}>
       <View style={st.rowHead}>
         <View style={{ flex: 1 }}>
           <Text style={st.rowName} numberOfLines={1}>{unitNo(u.property) || u.property}</Text>
@@ -1222,6 +1253,103 @@ function CleanRow({ u }: { u: CleanUnit }) {
       ) : (
         <Text style={st.note}>{u.answered ? 'Nothing to restock' : 'The caretaker has not answered the stock list yet'}</Text>
       )}
+      {onOpen ? <Text style={st.openLink}>See the photos ›</Text> : null}
+    </Box>
+  );
+}
+
+/* ── one round, in full ─────────────────────────────────────────────────────
+   The report card: every step of the walk with the photograph the caretaker
+   took under it, then the whole inventory list with each item's state. It is
+   the only place the photos can be looked at, so they are laid out to be
+   looked at — two to a row, tall enough to judge, and a step with no photo
+   says so rather than being left out of the list. */
+function CleanCard({ c, pin, onBack }: { c: { unit: CleanUnit; data: any }; pin: string; onBack: () => void }) {
+  const { unit, data } = c;
+  const areas: { key: string; label: string; required: boolean }[] = data?.areas || [];
+  const photos: { id: number; area: string; attachmentId: number }[] = data?.photos || [];
+  const items: { key: string; label: string; state: string }[] = data?.items || [];
+  const shotFor = (k: string) => photos.find((p) => p.area === k);
+  const answered = !!data?.stockCheckedAt;
+  /* Tap a shot to fill the screen with it. A thumbnail two to a row is enough
+     to see that a photo was taken; it is not enough to see whether the bed is
+     actually made, which is the only reason anyone opens this card. */
+  const [zoom, setZoom] = useState<{ url: string; label: string } | null>(null);
+
+  return (
+    <View>
+      <TouchableOpacity onPress={onBack} style={st.cardBack} activeOpacity={0.7}>
+        <Text style={st.cardBackT}>‹  All flats</Text>
+      </TouchableOpacity>
+
+      <View style={st.row}>
+        <View style={st.rowHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.rowName} numberOfLines={1}>{unitNo(unit.property) || unit.property}</Text>
+            <Text style={st.rowMeta} numberOfLines={1}>
+              {[CLEAN_STATE[unit.status], unit.by && 'by ' + unit.by].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          <Text style={st.count}>{unit.done} / {unit.need}</Text>
+        </View>
+      </View>
+
+      {!data ? (
+        <View style={st.cardWait}><ActivityIndicator color={C.bark} /></View>
+      ) : (
+        <>
+          <Text style={st.cardH}>Photos</Text>
+          <View style={st.shotGrid}>
+            {areas.map((a) => {
+              const ph = shotFor(a.key);
+              return (
+                <View key={a.key} style={st.shotCell}>
+                  {ph ? (
+                    <Pressable
+                      onPress={() => setZoom({ url: api.attachmentUrl(pin, ph.attachmentId), label: a.label })}
+                      accessibilityLabel={'Open the ' + a.label + ' photo'}
+                    >
+                      <Image source={{ uri: api.attachmentUrl(pin, ph.attachmentId) }} style={st.shotImg} resizeMode="cover" />
+                    </Pressable>
+                  ) : (
+                    <View style={[st.shotImg, st.shotNone]}>
+                      <Text style={st.shotNoneT}>{a.required ? 'Not taken' : 'Skipped'}</Text>
+                    </View>
+                  )}
+                  <Text style={st.shotCap} numberOfLines={1}>{a.label}</Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <Text style={st.cardH}>Inventory</Text>
+          {!answered ? (
+            <Text style={st.note}>The caretaker has not answered the stock list yet.</Text>
+          ) : null}
+          <View style={st.invWrap}>
+            {items.map((i) => (
+              <View key={i.key} style={st.invRow}>
+                <Text style={st.invT} numberOfLines={1}>{i.label}</Text>
+                <View style={[st.invTag, i.state === 'out' && st.invOut, i.state === 'low' && st.invLow]}>
+                  <Text style={[st.invTagT, i.state === 'out' && { color: '#fff' }]}>
+                    {i.state === 'out' ? 'Out' : i.state === 'low' ? 'Low' : i.state === 'ok' ? '✓' : '—'}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
+      <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)}>
+        <Pressable style={st.zoomBg} onPress={() => setZoom(null)}>
+          {zoom ? <Image source={{ uri: zoom.url }} style={st.zoomImg} resizeMode="contain" /> : null}
+          <View style={st.zoomBar}>
+            <Text style={st.zoomT} numberOfLines={1}>{zoom?.label}</Text>
+            <Text style={st.zoomX}>Tap to close</Text>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1266,6 +1394,35 @@ function EnquiryRow({ e, manage, onStatus }: { e: EnquiryItem; manage: boolean; 
 }
 
 const st = StyleSheet.create({
+  /* Near-opaque: at 0.94 the tab bar showed through and sat under the
+     caption. The photo is the only thing that should be legible here. */
+  zoomBg: { flex: 1, backgroundColor: 'rgba(8,13,16,0.985)', alignItems: 'center', justifyContent: 'center', padding: 14 },
+  zoomImg: { width: '100%', height: '76%' },
+  /* The caption rides above the photo, clear of the tab bar's ground. */
+  zoomBar: { position: 'absolute', left: 0, right: 0, top: 54, alignItems: 'center', gap: 4, paddingHorizontal: 20 },
+  zoomT: { fontSize: 17, color: '#fff', fontFamily: F.xbold },
+  zoomX: { fontSize: 13, color: 'rgba(255,255,255,0.65)', fontFamily: F.semi },
+  openLink: { fontSize: 13, color: G.gold3, fontFamily: F.bold, marginTop: 10 },
+  cardBack: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 2, marginBottom: 4 },
+  cardBackT: { fontSize: 14.5, color: C.bark, fontFamily: F.bold },
+  cardWait: { paddingVertical: 40, alignItems: 'center' },
+  cardH: { fontSize: 17, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.3, marginTop: 18, marginBottom: 10 },
+  shotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  shotCell: { flexGrow: 1, flexBasis: '46%', minWidth: 140 },
+  shotImg: { width: '100%', height: 128, borderRadius: 14, backgroundColor: '#EDE6DC' },
+  shotNone: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(185,128,54,0.22)', borderStyle: 'dashed' },
+  shotNoneT: { fontSize: 12.5, color: C.muted, fontFamily: F.bold },
+  shotCap: { fontSize: 12.5, color: C.bark, fontFamily: F.semi, marginTop: 5 },
+  invWrap: { backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden', marginTop: 4 },
+  invRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(185,128,54,0.10)',
+  },
+  invT: { flex: 1, fontSize: 14.5, color: C.ink, fontFamily: F.semi },
+  invTag: { minWidth: 48, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.05)' },
+  invLow: { backgroundColor: C.amberbg },
+  invOut: { backgroundColor: C.red },
+  invTagT: { fontSize: 12.5, color: C.bark, fontFamily: F.bold },
   shortWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   shortTag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: C.amberbg },
   shortOut: { backgroundColor: C.red },

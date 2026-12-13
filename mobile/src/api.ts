@@ -319,6 +319,9 @@ export const api = {
       areas: { key: string; label: string; room: string; hint: string; required: boolean }[];
       photos: { id: number; area: string; attachmentId: number; uploadedAt: string; uploadedBy: string }[];
       stock: { key: string; state: 'low' | 'out'; note: string }[];
+      /* The whole checklist with the state resolved — 'unknown' until the
+         caretaker has answered, which a bare list of flags cannot express. */
+      items: { key: string; label: string; state: 'ok' | 'low' | 'out' | 'unknown'; note: string }[];
       stockCheckedAt: string; stockCheckedBy: string;
     }>,
   /* Every unit's day in one call, for Operations → Action. The server scopes

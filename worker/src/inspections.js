@@ -204,13 +204,31 @@ export async function getInspection(env, me, id) {
   const r = await env.DB.prepare('SELECT * FROM inspections WHERE id = ?').bind(Number(id) || 0).first();
   if (!r) fail('Round not found');
   if (!me.inScope(r.property)) fail('That round is not on one of your units');
-  const [areas, { results: photos }, { results: stock }] = await Promise.all([
+  const [areas, { results: photos }, { results: stock }, { results: catalogue }] = await Promise.all([
     areasForRound(env, r.property, r.stage, r.id),
     env.DB.prepare(
       `SELECT * FROM inspection_photos WHERE inspection_id = ? ORDER BY id`).bind(r.id).all(),
     env.DB.prepare(
       `SELECT item_key, state, note FROM inspection_stock WHERE inspection_id = ?`).bind(r.id).all(),
+    env.DB.prepare(
+      `SELECT item_key, label, sort FROM inspection_items
+        WHERE removed_at = '' AND (property = '' OR property = ?) ORDER BY sort, id`).bind(r.property).all(),
   ]);
+  /* The checklist as a reviewer needs to read it: every item, with the state
+     resolved. `stock` holds only the exceptions, so an item with no row is
+     'ok' once the caretaker has answered and 'unknown' before they have —
+     and a reader must be able to tell those apart, which a bare list of
+     flags cannot. */
+  const flagged = new Map((stock || []).map((x) => [x.item_key, x]));
+  const answered = !!r.stock_checked_at;
+  const items = (catalogue || []).map((i) => {
+    const f = flagged.get(i.item_key);
+    return {
+      key: i.item_key, label: i.label,
+      state: f ? f.state : answered ? 'ok' : 'unknown',
+      note: f ? f.note : '',
+    };
+  });
   let stay = null;
   if (r.booking_row) {
     const b = await env.DB.prepare(
@@ -234,6 +252,7 @@ export async function getInspection(env, me, id) {
     /* Only the flagged items come back. An item the caretaker left alone has
        no row: `stockCheckedAt` is what says they answered at all. */
     stock: (stock || []).map((x) => ({ key: x.item_key, state: x.state, note: x.note })),
+    items,
     stockCheckedAt: r.stock_checked_at || '',
     stockCheckedBy: r.stock_checked_by || '',
   };
