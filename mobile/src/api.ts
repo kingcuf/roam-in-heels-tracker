@@ -295,6 +295,58 @@ export const api = {
     return postForm(u, fd, 90000);
   },
   deletePropertyPhoto: (pin: string, id: number) => call('deletePropertyPhoto', { pin, id }),
+
+  /* ── Caretaker: the daily clean ──────────────────────────────────────────
+     A round is one unit on one day. `inspectionSetup` returns the units this
+     user may clean, the photo steps and the inventory list; `openInspection`
+     finds or starts today's round, so tapping a unit twice does not make two.
+     Photos stream back through attachmentUrl, like guest IDs — nothing a
+     caretaker shoots is ever on a public URL. */
+  inspectionSetup: (pin: string) =>
+    call('inspectionSetup', { pin }) as Promise<{
+      ok: boolean;
+      properties: { name: string; location: string; status: string }[];
+      areas: { key: string; property: string; label: string; room: string; hint: string; stage: string; required: boolean; sort: number }[];
+      items: { key: string; property: string; label: string; sort: number }[];
+      canUpload: boolean;
+    }>,
+  openInspection: (pin: string, d: { property: string; stage?: string; dueDate?: string }) =>
+    call('openInspection', { pin, payload: d }) as Promise<{ ok: boolean; id: number }>,
+  inspection: (pin: string, id: number) =>
+    call('inspection', { pin, id }) as Promise<{
+      ok: boolean; round: any;
+      areas: { key: string; label: string; room: string; hint: string; required: boolean }[];
+      photos: { id: number; area: string; attachmentId: number; uploadedAt: string; uploadedBy: string }[];
+      stock: { key: string; state: 'low' | 'out'; note: string }[];
+      stockCheckedAt: string; stockCheckedBy: string;
+    }>,
+  inspections: (pin: string, d: { property?: string; from?: string; to?: string; status?: string }) =>
+    call('inspections', { pin, ...d }) as Promise<{ ok: boolean; rounds: any[] }>,
+  submitInspection: (pin: string, row: number, notes?: string) =>
+    call('submitInspection', { pin, row, payload: { notes } }),
+  saveInspectionStock: (pin: string, row: number, flags: { key: string; state: 'low' | 'out'; note?: string }[]) =>
+    call('saveInspectionStock', { pin, row, payload: { flags } }) as Promise<{ ok: boolean; saved: number; checkedAt: string }>,
+  deleteInspectionPhoto: (pin: string, id: number) => call('deleteInspectionPhoto', { pin, id }),
+  /* 1600 px is plenty to see whether a bed is made, and keeps a round of
+     thirteen shots inside a few megabytes on a caretaker's data plan. */
+  uploadInspectionPhoto: async (
+    pin: string, row: number, area: string,
+    file: { uri: string; name: string; mimeType: string }
+  ) => {
+    const fd = new FormData();
+    fd.append('row', String(row));
+    fd.append('area', area);
+    if (Platform.OS === 'web') {
+      let blob: Blob | null = null;
+      try { blob = await fitJpeg(file.uri, 1600); } catch { blob = null; }
+      fd.append('file', blob || await (await fetch(file.uri)).blob(),
+        (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg');
+    } else {
+      fd.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as any);
+    }
+    const u = API_URL + '?action=uploadInspectionPhoto&pin=' + encodeURIComponent(pin) + userQs();
+    return postForm(u, fd, 90000);
+  },
   /* Hosts & ledger (Admin). Deals ride on addBooking/updateBooking as payload.hostDeal. */
   saveHost: (pin: string, d: { id?: number; name: string; phone: string; notes: string }) =>
     call('saveHost', { pin, payload: d }) as Promise<{ ok: boolean; message: string; id: number }>,

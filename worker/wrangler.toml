@@ -33,6 +33,30 @@ bucket_name = "spira-files"
 #   npx wrangler secret put PIN
 # (The old Apps Script had it hardcoded in source as a literal.)
 
+# The Stay Ready app (src/stayready.html) is bundled as text and served at the
+# Worker's root. Wrangler's own default rules already load .html as text; this
+# one is explicit so the import is not relying on a default that could change.
+# `fallthrough` lets the default rule still apply (without it wrangler warns
+# that this rule shadows the one covering .txt and .sql too).
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+# ── Custom domain ────────────────────────────────────────────────────────────
+# The caretakers' link. Uncomment once roam-in-heels.com is a zone on THIS
+# Cloudflare account (Workers custom domains only work for zones Cloudflare
+# serves DNS for — the marketing site and dashboard are on Vercel, so check
+# before uncommenting; `npx wrangler deploy` fails loudly if the zone is not
+# there, it does not half-apply).
+#
+#   [[routes]]
+#   pattern = "clean.roam-in-heels.com"
+#   custom_domain = true
+#
+# Until then the app is at the workers.dev URL `wrangler deploy` prints, which
+# is a working link to send a caretaker.
+
 # One-way mirror back into the Google Sheet, 06:00 IST daily (00:30 UTC).
 [triggers]
 crons = ["30 0 * * *"]

@@ -35,6 +35,10 @@ in `mobile/` need nothing but a new API URL.
 | `src/tickets.js` | change-approval tickets (raise / approve / send back / withdraw) |
 | `migrations/0005_users_rights_tickets.sql` | `roles`, `users`, `tickets` tables |
 | `scripts/rbac-tests.mjs` | 72 assertions over sign-in, rights and the approval flow |
+| `src/inspections.js` | stay-ready inspection rounds — the checklist, the photos, the scores |
+| `src/stayready.html` / `.js` | the Stay Ready web app, served at the Worker's root |
+| `migrations/0017_inspections.sql` | `inspection_areas`, `inspections`, `inspection_photos`, the Caretaker and Host roles |
+| `scripts/inspection-tests.mjs` | 74 assertions over scope, uploads, the submit guard and scoring |
 
 ## Users, rights and approvals
 
@@ -148,6 +152,138 @@ sensitive too.
 
 Only the non-formula columns of the IMS workbook are written (`Item Master`
 A–E/G/J/L–N, `Stock Log` A–E/G–I), so its ARRAYFORMULAs survive each run.
+
+## Stay-ready inspections
+
+The housekeeping round that happens before a guest walks in. A caretaker opens
+a round on a unit, photographs a fixed list of corners from their phone and
+hands it in; a manager, admin or host looks at the pictures and either approves
+the round or sends it back with a note.
+
+**The app** is `src/stayready.html` — one static page, served by this Worker at
+its own root (`/` with no `?action=`), so the link you send a caretaker is just
+the Worker's URL. No build step, nothing to install: they open it in a phone
+browser, sign in once with a username and PIN, and the browser remembers them.
+Photos are shrunk in the browser to a 1600px JPEG before upload, which turns a
+5 MB camera file into about 250 KB — the difference between a round that
+uploads on a lift's worth of signal and one that does not.
+
+**The data** is three tables (`migrations/0017_inspections.sql`):
+
+| Table | What |
+|---|---|
+| `inspection_areas` | the checklist — which corner, which room, the instruction for that shot. `property = ''` is the house standard that applies to every unit; a row with a property name is that unit's own extra step. Soft-removed, so a round already handed in keeps the list it was judged against. |
+| `inspections` | one round: unit + stage + date + status (`open` → `submitted` → `approved` / `rework`) + score. |
+| `inspection_photos` | one shot: who took it, and what it scored out of 10. |
+
+The bytes go in the same private R2 bucket as everything else, through
+`attachments` (`entity_type 'inspection'`, `kind 'inspection_photo'`, `slot` =
+the area key), so a photo is streamed back through the Worker and is never on a
+public URL.
+
+**Opening a round is idempotent** per unit + stage + date: a caretaker who taps
+twice, or two caretakers on the same flat, land on the same round rather than
+splitting the photos across two.
+
+**A round cannot be handed in with a required shot missing** — `submitInspection`
+names what is still needed. Shooting again after a send-back puts the round back
+to `open`, so a reviewer is never looking at a half-redone set.
+
+### Two new roles, and the rights that had to become real
+
+`Caretaker` (shoots and hands in) and `Host` (watches their own units) joined
+Admin / Manager / Viewer. They are the first roles in this API that are *not*
+trusted with the business, and that forced three changes:
+
+* **`logs`, `invData` and the three ID actions now need a right.** They were
+  open to any signed-in user, which was fine while every user was an owner or a
+  manager. `logs` is the whole book — every booking, guest phone number and
+  figure — in one payload. Migration 0017 grants `logs.read`, `inventory.view`
+  and `ids.view` to Manager and Viewer, so **no role loses anything it can do
+  today**; the two new roles simply never get them.
+* **`getAttachment` checks what the object is, not just that you signed in.**
+  Every attachment is reachable by a small integer id, so one open endpoint
+  would have let a cleaner walk the ids and pull every guest's identity
+  document. An `id_proof` now needs `ids.view`; an `inspection_photo` needs
+  `inspection.view` *and* the unit in the caller's scope.
+* **`properties` drops the rent and the owner notes** for anyone without
+  `metric.money`. A caretaker has to pick the flat they are standing in; they
+  do not need what we pay for it.
+
+### Unit scope
+
+`users.property_scope` is a JSON array of property names — `[]` means every
+unit, which is what every user who predates this is left on. A caretaker is
+normally scoped to the one building they clean, a host to the flats they own,
+and every read and write in `inspections.js` goes through `me.inScope()`. An
+Admin is never scoped: the account that can fix a bad scope must be able to see
+what it is fixing. Set it in Stay Ready's **Team** tab; the Expo app's Team
+screen can create these users but leaves the scope alone.
+
+### Scores
+
+Every score written today is a person's: a reviewer taps a figure out of 10 on
+one photo, and names the issue if there is one. The round's score is
+
+```
+average of the scored photos × 10          the quality figure
+× coverage (required areas actually shot)  an incomplete round cannot score full marks
+capped at 40 if any photo is a 'blocker'   one thing that stops a guest moving in holds the round down
+```
+
+and is `NULL` until at least one photo is scored — an unscored round reads as
+"not looked at yet", which is the truth, rather than as zero.
+
+**The image model is not wired yet, on purpose**: the system has to collect the
+pictures before a model has anything to look at. The slot is `ai_score`,
+`ai_summary`, `ai_model`, `ai_at` on `inspections` and `score_source = 'ai'` on
+a photo, and `?action=inspectionAiTarget&row=<id>` already returns exactly what
+a scorer needs — each photo's area, the instruction that shot was meant to
+satisfy, and the attachment id to fetch the bytes with. The design notes for
+whoever builds it (score per image not per round; judge against the `hint` the
+cleaner was given; never overwrite a human score; meter it through
+`src/aibudget.js`) are in the AI SLOT comment at the foot of
+`src/inspections.js`.
+
+### Putting it live
+
+```bash
+# 1. the schema (NOT `migrations apply` — see the note at the top of the file)
+npx wrangler d1 execute spira --remote --file=migrations/0017_inspections.sql
+
+# 2. ship the Worker, which carries the app with it
+npx wrangler deploy
+```
+
+Then, signed in as an Admin at the URL `wrangler deploy` prints:
+
+3. **Team ▸ Add** — create each caretaker with the **Caretaker** role, a 4–8
+   digit PIN, and the units they clean ticked under *Units they may see*.
+   Owners you share flats with get **Host** and only their own units.
+4. **Checklist** — the 20-corner house standard is already there. Edit the
+   wording, add a step to one unit, or mark a step optional; anything already
+   handed in keeps the list it was judged against.
+5. Send the caretaker the link. They sign in once and the browser remembers
+   them; on iPhone, *Share ▸ Add to Home Screen* makes it look like an app.
+
+For `clean.roam-in-heels.com` instead of the workers.dev URL, uncomment the
+`[[routes]]` block in `wrangler.toml` — but only once that zone is on **this**
+Cloudflare account. The marketing site and the dashboard are on Vercel, so
+check where the DNS actually lives first.
+
+### Running the tests
+
+```bash
+npx wrangler d1 execute spira --local --file=migrations/0017_inspections.sql
+npx wrangler dev --port 8799 --local
+node scripts/inspection-tests.mjs        # 74 assertions, local only
+```
+
+Needs two properties in the local database — the first is treated as in scope
+and the second as out of scope. Run it **before** `rbac-tests.mjs`: that suite
+rewrites the Manager and Viewer rows in `roles` and does not restore them, so
+after it has run the Manager role no longer holds the inspection rights until
+you re-apply them.
 
 ## Attachments (R2) — designed, not yet wired
 

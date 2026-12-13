@@ -26,6 +26,11 @@ import { hostsData, saveHost, removeHost, saveHostUnit, removeHostUnit, checkHos
 import { photosData, uploadPropertyPhoto, deletePropertyPhoto, deletePropertyPhotos, albumPage, albumImage } from './photos.js';
 import { listCampaigns, saveCampaign, removeCampaign, uploadCampaignImage, deleteCampaignImage,
          logCampaignSend, unlogCampaignSend } from './campaigns.js';
+import { inspectionSetup, listInspections, getInspection, saveInspectionArea, removeInspectionArea,
+         openInspection, uploadInspectionPhoto, deleteInspectionPhoto, submitInspection,
+         reviewInspection, scoreInspectionPhoto, deleteInspection, aiTarget,
+         saveInspectionStock } from './inspections.js';
+import { stayReadyPage } from './stayready.js';
 import { clientIp, throttleCheck, recordFail, clearFails } from './throttle.js';
 import { uploadAvatar, deleteAvatar, getAvatar, avatarAt, avatarMap } from './avatars.js';
 import { idStatus, idDocs, listAttachments, uploadAttachment, getAttachment, deleteAttachment, sweepExpiredIds, AttachError, deleteBookingAttachments, copyGuestIds, messageImages, uploadMessageImage, deleteMessageImage } from './attachments.js';
@@ -210,6 +215,13 @@ const worker = {
         return reply(p, await submitEnquiry(env, await request.json()));
       }
 
+      /* The Stay Ready web app — the page a caretaker opens on their phone.
+         Static HTML; it signs in against this same API like any other client.
+         Served when the Worker is hit with no action at all, so the custom
+         domain's root is the app and every existing ?action= call is
+         untouched. */
+      if (!p.action || p.action === 'app') return stayReadyPage(url);
+
       /* A unit's public photo album — the link sent to a guest. No sign-in;
          gated by the per-album token instead (see photos.js). */
       if (p.action === 'album') return await albumPage(env, p, url.origin);
@@ -259,6 +271,12 @@ const worker = {
         const form = await request.formData();
         return reply(p, await uploadPropertyPhoto(env, me, String(form.get('property') || p.property || ''), form.get('file')));
       }
+      if (request.method === 'POST' && p.action === 'uploadInspectionPhoto') {
+        const form = await request.formData();
+        return reply(p, await uploadInspectionPhoto(
+          env, me, Number(form.get('row') || p.row), String(form.get('area') || p.area || ''), form.get('file')
+        ));
+      }
       if (request.method === 'POST' && p.action === 'uploadAvatar') {
         const form = await request.formData();
         return reply(p, await uploadAvatar(env, me, form.get('file')));
@@ -269,7 +287,7 @@ const worker = {
 
       /* Streams a file back; returns a Response directly, not JSON. */
       if (p.action === 'getAttachment') {
-        return await getAttachment(env, Number(p.id));
+        return await getAttachment(env, me, Number(p.id));
       }
 
       /* Only an Admin's update or delete is written straight away; anyone
@@ -326,7 +344,20 @@ const worker = {
         case 'logCampaignSend':     out = await logCampaignSend(env, me, payload); break;
         case 'unlogCampaignSend':   out = await unlogCampaignSend(env, me, payload); break;
         case 'setTarget':      out = await setTarget(env, me, payload); break;
-        case 'properties':     out = await getProperties(env, pin); break;
+        case 'properties':     out = redactProperties(await getProperties(env, pin), me); break;
+        case 'inspectionSetup':  out = await inspectionSetup(env, me); break;
+        case 'inspections':      out = await listInspections(env, me, p); break;
+        case 'inspection':       out = await getInspection(env, me, row === null ? p.id : row); break;
+        case 'openInspection':   out = await openInspection(env, me, payload); break;
+        case 'submitInspection': out = await submitInspection(env, me, { ...payload, row }); break;
+        case 'saveInspectionStock': out = await saveInspectionStock(env, me, { ...payload, row }); break;
+        case 'reviewInspection': out = await reviewInspection(env, me, { ...payload, row }); break;
+        case 'scoreInspectionPhoto': out = await scoreInspectionPhoto(env, me, { ...payload, id: payload.id === undefined ? Number(p.id) : payload.id }); break;
+        case 'deleteInspectionPhoto': out = await deleteInspectionPhoto(env, me, Number(p.id || payload.id)); break;
+        case 'saveInspectionArea':   out = await saveInspectionArea(env, me, payload); break;
+        case 'removeInspectionArea': out = await removeInspectionArea(env, me, payload); break;
+        case 'deleteInspection':     out = await deleteInspection(env, me, { ...payload, row }); break;
+        case 'inspectionAiTarget':   out = await aiTarget(env, me, row === null ? p.id : row); break;
         case 'addBooking':     out = await addBooking(env, pin, payload); break;
         case 'addExpense':     out = await addExpense(env, pin, payload); break;
         case 'addProperty':    out = await addProperty(env, pin, payload); break;
@@ -515,6 +546,19 @@ async function readProperties(env) {
   }));
 }
 async function getProperties(env, pin) { return readProperties(env); }
+
+/* The unit list is the one read every role needs — a caretaker has to pick the
+   flat they are standing in. What they must not read is the rent we pay on it
+   or the owner notes, so both are dropped for anyone without the money right.
+   Every role that existed before Caretaker and Host holds metric.money, so no
+   screen loses a figure it shows today. A scoped user also only sees the units
+   they are scoped to. */
+function redactProperties(list, me) {
+  const money = me.isAdmin || me.can('metric.money');
+  return list
+    .filter((r) => me.inScope(r.name))
+    .map((r) => (money ? r : { ...r, rent: 0, notes: '' }));
+}
 
 /* Same id an add would generate, so a create request can be checked for a
    clash when it is raised rather than only when it is approved. */

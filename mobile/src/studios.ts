@@ -50,9 +50,20 @@ export const STUDIOS: Record<Studio, StudioMeta> = {
     blurb: 'What we publish — reels and posts, unit photos, guest messages.',
     shell: true,
   },
+  /* The blurb is the only sentence a caretaker reads on the way in, so it says
+     what they are about to do, not what the studio is for. */
+  caretaker: {
+    key: 'caretaker',
+    name: 'Caretaker Studio',
+    short: 'Caretaker',
+    blurb: 'Today\u2019s cleaning \u2014 take the photos, check what is missing.',
+    shell: false,
+  },
 };
 
-export const STUDIO_ORDER: Studio[] = ['ops', 'analytics', 'marketing', 'content'];
+/* Caretaker sits first: for the two roles that have it, it is the only tile on
+   the hub, and for everyone else it is the room they visit least. */
+export const STUDIO_ORDER: Studio[] = ['caretaker', 'ops', 'analytics', 'marketing', 'content'];
 
 /* The Operations tab bar. Labels stay as they were: these are the same four
    screens the bottom bar carried before the studios existed. */

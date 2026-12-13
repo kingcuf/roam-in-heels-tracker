@@ -123,13 +123,31 @@ export async function uploadAttachment(env, bookingRow, slot, file) {
 }
 
 /* Streams the object back through the Worker. Callers have already passed the
-   PIN check in the router, so this is the only path to the file. */
-export async function getAttachment(env, attachmentId) {
+   PIN check in the router, so this is the only path to the file.
+ *
+ * Signing in is no longer enough on its own. Every attachment is reachable by
+ * a small integer id, so one endpoint open to any signed-in user would let the
+ * cleaner who uploads housekeeping photos walk the ids and pull every guest's
+ * identity document. The caller's rights are therefore checked against what
+ * the object IS:
+ *   id_proof          -> ids.view        (Admin, Manager, Viewer)
+ *   inspection_photo  -> inspection.view, and the unit must be in their scope
+ *   anything else     -> any signed-in user (unit albums, message images)
+ */
+export async function getAttachment(env, me, attachmentId) {
   if (!attachmentId) fail('Attachment is required');
   const row = await env.DB.prepare(
-    'SELECT r2_key, content_type, filename FROM attachments WHERE id = ?'
+    'SELECT r2_key, content_type, filename, kind, entity_type, entity_id FROM attachments WHERE id = ?'
   ).bind(attachmentId).first();
   if (!row) fail('Attachment not found');
+  if (me && !me.isAdmin) {
+    if (row.kind === 'id_proof' && !me.can('ids.view')) fail('Your role cannot open guest ID documents');
+    if (row.kind === 'inspection_photo') {
+      if (!me.can('inspection.view')) fail('Your role cannot open inspection photos');
+      const ins = await env.DB.prepare('SELECT property FROM inspections WHERE id = ?').bind(row.entity_id).first();
+      if (!ins || !me.inScope(ins.property)) fail('That photo is not from one of your units');
+    }
+  }
   if (!env.FILES) fail('File storage is not configured');
   const obj = await env.FILES.get(row.r2_key);
   if (!obj) fail('File missing from storage');

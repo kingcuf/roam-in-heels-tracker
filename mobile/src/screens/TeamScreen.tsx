@@ -366,7 +366,18 @@ type UserRow = { id: number; username: string; role: string; managerId: number |
 type RoleRow = { name: string; rights: string[]; locked: boolean };
 type Catalog = { key: string; group: string; label: string }[];
 type UsersData = { users: UserRow[]; roles: RoleRow[]; catalog: Catalog };
-const ROLES = ['Admin', 'Manager', 'Viewer'];
+/* Caretaker, Caretaker Manager and Host run the housekeeping rounds (see
+   worker/src/inspections.js). They are created here like anyone else, but none
+   of them has a reason to open this screen: the two caretaking roles get the
+   Caretaker Studio and nothing else, and Host gets Stay Ready.
+
+   Caretaker and Caretaker Manager carry identical rights — the difference is
+   reach. A Caretaker is given a unit scope naming the flats they clean; a
+   Caretaker Manager is left at the default, which is every unit. That scope is
+   set in Stay Ready's Team tab, not here: this screen does not edit it and
+   leaves whatever is already set untouched (the API only changes the scope
+   when `propertyScope` is sent). */
+const ROLES = ['Admin', 'Manager', 'Caretaker Manager', 'Caretaker', 'Host', 'Viewer'];
 const ANY_ADMIN = 'Any admin (owner)';
 const EMPTY_USER = { id: 0, username: '', pin: '', role: 'Viewer', manager: '', active: 'Active' };
 

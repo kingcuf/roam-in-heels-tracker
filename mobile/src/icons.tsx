@@ -332,6 +332,23 @@ export function ContentMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: Ma
   );
 }
 
+/* A spray bottle. The one tile a caretaker ever sees, and the one icon in the
+   app that has to carry its meaning without the word beside it being read. */
+export function CaretakerMark({ size = 28, color = TEAL, accent = TEAL_LIGHT }: MarkProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <Path d="M12.2 11.6h6.6a3 3 0 013 3v10.8a2.6 2.6 0 01-2.6 2.6h-7.4a2.6 2.6 0 01-2.6-2.6V14.6a3 3 0 013-3z"
+        stroke={color} strokeWidth={2.4} strokeLinejoin="round" />
+      <Path d="M13.4 11.6V7.9c0-.7.6-1.3 1.3-1.3h2.6c.7 0 1.3.6 1.3 1.3v3.7" stroke={color} strokeWidth={2.4} strokeLinejoin="round" />
+      <Path d="M18.6 8.4h4.2l2.4-2.6" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x={11.9} y={17} width={7.2} height={5.6} rx={1.6} fill={accent} />
+      <Circle cx={27.4} cy={10.6} r={1.5} fill={accent} />
+      <Circle cx={24.4} cy={14.4} r={1.2} fill={accent} />
+    </Svg>
+  );
+}
+
 export const STUDIO_MARKS = {
   ops: OpsMark, analytics: AnalyticsMark, marketing: MarketingMark, content: ContentMark,
+  caretaker: CaretakerMark,
 };

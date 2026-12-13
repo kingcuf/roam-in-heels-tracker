@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#F7F3EC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stay Ready">
+<title>Stay Ready · Roam in Heels</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239A6A2B'/%3E%3Cpath d='M9 17l4 4 10-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+/* ── Roam in Heels, the same palette as the guest-facing album page ── */
+:root{
+  --bg:#F7F3EC; --card:#FFFFFF; --ink:#16161A; --muted:#6E6E76; --faint:#9A99A1;
+  --line:#E6DFD3; --gold:#9A6A2B; --gold-soft:#F3E8D7;
+  --ok:#1F7A4D; --ok-soft:#E4F2EA; --warn:#9A6A2B; --warn-soft:#FBF0DD;
+  --bad:#A3302A; --bad-soft:#F8E6E4; --shadow:0 1px 2px rgba(22,22,26,.05),0 8px 24px rgba(22,22,26,.05);
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:none;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--gold)}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+
+/* ── header ── */
+header{
+  position:sticky;top:0;z-index:20;background:rgba(247,243,236,.92);
+  backdrop-filter:saturate(1.3) blur(10px);border-bottom:1px solid var(--line);
+  padding-top:env(safe-area-inset-top);
+}
+.hrow{max-width:720px;margin:0 auto;padding:11px 14px;display:flex;align-items:center;gap:10px;min-height:56px}
+.kicker{font-size:10px;letter-spacing:.17em;font-weight:800;color:var(--gold)}
+.htitle{font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+.hsub{font-size:12.5px;color:var(--muted);margin-top:1px}
+.back{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;font-size:18px;flex:none;color:var(--ink)}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--gold-soft);color:var(--gold);
+  display:grid;place-items:center;font-weight:800;font-size:13px;border:1px solid var(--line)}
+
+/* ── cards & bits ── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.pad{padding:14px}
+h2.sec{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
+  font-weight:800;margin:22px 2px 9px}
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+.small{font-size:13px}.tiny{font-size:11.5px}
+.row{display:flex;align-items:center;gap:10px}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grow{flex:1;min-width:0}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stack>*+*{margin-top:10px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:12px 16px;border-radius:12px;background:var(--ink);color:#fff;font-weight:650;font-size:15px}
+.btn:active{transform:scale(.985)}
+.btn.gold{background:var(--gold)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.ok{background:var(--ok)}
+.btn.bad{background:var(--bad)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.sm{padding:8px 12px;font-size:13.5px;border-radius:10px}
+
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3.5px 9px;border-radius:999px;
+  font-size:11.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.pill.open{background:var(--gold-soft);color:var(--gold)}
+.pill.submitted{background:#E9EDF6;color:#36518C}
+.pill.approved{background:var(--ok-soft);color:var(--ok)}
+.pill.rework{background:var(--bad-soft);color:var(--bad)}
+.pill.line{background:var(--card);border:1px solid var(--line);color:var(--muted);font-weight:600}
+
+label.f{display:block;margin-bottom:12px}
+label.f>span{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:5px}
+input[type=text],input[type=password],input[type=number],input[type=date],select,textarea{
+  width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--card);
+  font-size:16px;-webkit-appearance:none;appearance:none}
+textarea{min-height:76px;resize:vertical}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236E6E76' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;padding-right:34px}
+.chk{display:flex;align-items:center;gap:9px;font-size:14.5px}
+.chk input{width:20px;height:20px;accent-color:var(--gold)}
+
+/* ── progress ── */
+.bar{height:7px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold);transition:width .25s ease}
+.bar.done>i{background:var(--ok)}
+.scorebubble{min-width:52px;text-align:center;padding:7px 9px;border-radius:12px;background:var(--gold-soft);
+  color:var(--gold);font-weight:800;line-height:1.1;flex:none}
+.scorebubble small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.08em;opacity:.75}
+.scorebubble.good{background:var(--ok-soft);color:var(--ok)}
+.scorebubble.poor{background:var(--bad-soft);color:var(--bad)}
+.scorebubble.none{background:#EFECE6;color:var(--faint)}
+
+/* ── capture tiles ── */
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:15px;overflow:hidden;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative}
+.tile.need{border-color:#E7CFA4;background:linear-gradient(180deg,#FFFDF8,#fff)}
+.tile.has{border-color:#CBE3D5}
+.shot{aspect-ratio:4/3;background:#EFECE6;display:block;width:100%;object-fit:cover}
+.tile .ph{aspect-ratio:4/3;display:grid;place-items:center;background:#F2EEE7;color:var(--faint);font-size:26px}
+.tile .tl{padding:9px 10px 10px}
+.tile .tlab{font-size:13px;font-weight:700;line-height:1.25}
+.tile .thint{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.tile .tact{display:flex;gap:6px;padding:0 10px 10px;margin-top:auto}
+.tile .tact .btn{flex:1;padding:8px 6px;font-size:12.5px;border-radius:9px}
+.badge{position:absolute;top:8px;right:8px;z-index:2;padding:3px 7px;border-radius:999px;
+  font-size:10.5px;font-weight:800;background:rgba(22,22,26,.72);color:#fff;backdrop-filter:blur(4px)}
+.badge.ok{background:rgba(31,122,77,.9)}
+.badge.need{background:rgba(154,106,43,.92)}
+.cnt{position:absolute;top:8px;left:8px;z-index:2;padding:3px 7px;border-radius:999px;font-size:10.5px;
+  font-weight:800;background:rgba(255,255,255,.9);color:var(--ink)}
+.upbar{position:absolute;inset:auto 0 0 0;height:3px;background:var(--gold);width:0;transition:width .2s}
+input[type=file]{display:none}
+
+/* ── review grid ── */
+.rev{display:grid;gap:12px}
+.revcard{background:var(--card);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:var(--shadow)}
+.revcard>img{width:100%;display:block;background:#EFECE6;max-height:56vh;object-fit:contain}
+.scorerow{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin-top:8px}
+.sc{height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);
+  font-size:13px;font-weight:700;color:var(--muted);display:grid;place-items:center;padding:0}
+.sc.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sc.lo.on{background:var(--bad);border-color:var(--bad)}
+.sc.hi.on{background:var(--ok);border-color:var(--ok)}
+.vch{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+  font-size:12.5px;font-weight:700;color:var(--muted)}
+.vch.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vch.issue.on{background:var(--warn);border-color:var(--warn)}
+.vch.blocker.on{background:var(--bad);border-color:var(--bad)}
+.vch.clean.on{background:var(--ok);border-color:var(--ok)}
+
+/* ── list rows ──
+   The status and the time sat in their own right-hand column, which on a
+   390px phone left the subtitle about 90px and cut "Before arrival · Today"
+   to "Before arrival · T…". They are on the title's own line now, so the
+   text column gets the width. */
+.lrow{display:flex;align-items:center;gap:11px;padding:13px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.lrow:last-child{border-bottom:0}
+.lrow .chev{color:var(--faint);font-size:18px;flex:none}
+
+/* ── tab bar ── */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.94);
+  backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav.tabs .in{max-width:720px;margin:0 auto;display:flex}
+nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:5px 2px;color:var(--faint);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:var(--gold)}
+
+/* ── toast & sheet ── */
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);
+  z-index:60;max-width:92vw;padding:11px 16px;border-radius:13px;background:var(--ink);color:#fff;
+  font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;pointer-events:none;
+  transition:opacity .18s,transform .18s;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.bad{background:var(--bad)}
+#toast.ok{background:var(--ok)}
+#sheet{position:fixed;inset:0;z-index:50;display:none}
+#sheet.on{display:block}
+#sheet .scrim{position:absolute;inset:0;background:rgba(22,22,26,.4)}
+#sheet .panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg);
+  border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  max-width:720px;margin:0 auto;animation:up .2s ease}
+@keyframes up{from{transform:translateY(16px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.grab{width:38px;height:4px;border-radius:999px;background:var(--line);margin:0 auto 12px}
+
+.empty{text-align:center;padding:38px 18px;color:var(--muted)}
+.empty .big{font-size:34px;margin-bottom:8px}
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;
+  border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.center{display:grid;place-items:center;min-height:62vh}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs" hidden></nav>
+<div id="toast"></div>
+<div id="sheet"><div class="scrim" onclick="closeSheet()"></div><div class="panel" id="panel"></div></div>
+
+<script>
+/* ──────────────────────────────────────────────────────────────────────────
+   STAY READY — the phone app for the housekeeping round.
+
+   One static page, served by the Worker itself, talking to the same API as
+   the dashboard and the Expo app. No build step and nothing to install: a
+   caretaker opens the link, signs in once with their username and PIN, and
+   the browser remembers them.
+
+   Photos are shrunk HERE before they are sent (max 1600px, JPEG ~0.82). A
+   phone camera file is 3–6 MB; the shot that matters — is the counter clean —
+   survives at ~250 KB, and that is the difference between a round that
+   uploads on a lift's worth of signal and one that does not.
+
+   Credentials ride in the query string because that is this API's contract
+   (see worker/README.md); the Worker's invocation logs are off for the same
+   reason. Nothing here is stored anywhere but this device's localStorage.
+   ────────────────────────────────────────────────────────────────────────── */
+
+const API = location.pathname.replace(/\/?$/, '/');
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const LS = 'stayready.auth';
+
+const S = {
+  auth: null,        // { user, pin }
+  me: null,          // the login payload
+  setup: null,       // units + checklist
+  tab: 'rounds',
+  rounds: [],
+  round: null,       // the open round detail
+  filter: { status: '', property: '' },
+  users: null,
+  busy: false,
+};
+
+const can = (r) => !!(S.me && (S.me.user.role === 'Admin' || (S.me.rights || []).includes(r)));
+const isAdmin = () => !!(S.me && S.me.user.role === 'Admin');
+
+/* ── API ── */
+function qs(params) {
+  const u = new URLSearchParams();
+  u.set('user', S.auth.user || '');
+  u.set('pin', S.auth.pin || '');
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v === undefined || v === null || v === '') continue;
+    u.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  }
+  return u;
+}
+async function api(action, params) {
+  const u = qs(params); u.set('action', action);
+  const res = await fetch(API + '?' + u.toString(), { cache: 'no-store' });
+  const j = await res.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+function imgUrl(attachmentId) {
+  const u = qs({ action: 'getAttachment', id: attachmentId });
+  return API + '?' + u.toString();
+}
+async function upload(roundId, area, file, onProgress) {
+  const blob = await shrink(file);
+  /* Name the upload after what it actually IS: shrink() falls back to the
+     original file when the browser cannot decode it (an older iPhone's HEIC),
+     and calling that .jpg would file a lie next to the photo. */
+  const ext = (blob.type || '').split('/')[1] || 'jpg';
+  const stem = String(file.name || 'shot').replace(/\.[^.]+$/, '') || 'shot';
+  const fd = new FormData();
+  fd.append('row', String(roundId));
+  fd.append('area', area);
+  fd.append('file', blob, stem + '.' + (ext === 'jpeg' ? 'jpg' : ext));
+  const u = qs({ action: 'uploadInspectionPhoto' });
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', API + '?' + u.toString());
+    x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      let j = {};
+      try { j = JSON.parse(x.responseText); } catch { return reject(new Error('Upload failed')); }
+      if (j.error) return reject(new Error(j.error));
+      resolve(j);
+    };
+    x.onerror = () => reject(new Error('No connection — the photo was not sent'));
+    x.send(fd);
+  });
+}
+
+/* Downscale in the browser: long edge 1600px, JPEG. Keeps the detail a
+   reviewer needs and drops the 5 MB a phone wants to send. HEIC that the
+   browser cannot decode is sent through untouched. */
+async function shrink(file, max = 1600, quality = 0.82) {
+  if (!/^image\//i.test(file.type || '')) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    bmp.close && bmp.close();
+    const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
+    return out && out.size ? out : file;
+  } catch { return file; }
+}
+
+/* ── chrome ── */
+let toastT;
+function toast(msg, kind) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'on ' + (kind || '');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.className = ''; }, kind === 'bad' ? 4200 : 2300);
+}
+function sheet(html) { $('#panel').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('on'); }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+window.closeSheet = closeSheet;
+
+const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+function dayLabel(iso) {
+  if (!iso) return '';
+  const t = istToday();
+  if (iso === t) return 'Today';
+  const d = new Date(iso + 'T00:00:00Z'), n = new Date(t + 'T00:00:00Z');
+  const diff = Math.round((d - n) / 86400000);
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  return DAY[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()];
+}
+function ago(iso) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(m)) return '';
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  if (m < 48 * 60) return Math.round(m / 60) + 'h ago';
+  return Math.round(m / 1440) + 'd ago';
+}
+const initials = (s) => String(s || '?').replace(/[^A-Za-z0-9]/g, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+function scoreBubble(score, label) {
+  const cls = score === null || score === undefined ? 'none' : score >= 80 ? 'good' : score < 55 ? 'poor' : '';
+  const txt = score === null || score === undefined ? '–' : Math.round(score);
+  return `<div class="scorebubble ${cls}"><small>${esc(label || 'SCORE')}</small>${txt}</div>`;
+}
+
+/* ── render ── */
+function render() {
+  const app = $('#app');
+  if (!S.auth || !S.me) { app.innerHTML = signInView(); $('#tabs').hidden = true; afterSignIn(); return; }
+  $('#tabs').hidden = false;
+  $('#tabs').innerHTML = tabsView();
+  if (S.round) { app.innerHTML = roundView(); afterRound(); return; }
+  if (S.tab === 'rounds')    { app.innerHTML = roundsView(); afterRounds(); return; }
+  if (S.tab === 'checklist') { app.innerHTML = checklistView(); return; }
+  if (S.tab === 'team')      { app.innerHTML = teamView(); return; }
+  if (S.tab === 'me')        { app.innerHTML = meView(); return; }
+}
+
+function header(title, sub, opts) {
+  const o = opts || {};
+  return `<header><div class="hrow">
+    ${o.back ? `<button class="back" onclick="${o.back}">‹</button>` : ''}
+    <div class="grow">
+      ${o.kicker === false ? '' : '<div class="kicker">STAY READY</div>'}
+      <div class="htitle ell">${esc(title)}</div>
+      ${sub ? `<div class="hsub ell">${sub}</div>` : ''}
+    </div>
+    ${o.right || (S.me ? `<div class="who"><button class="avatar" onclick="go('me')">${esc(initials(S.me.user.username))}</button></div>` : '')}
+  </div></header>`;
+}
+
+const ICON = {
+  rounds: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="19.5" cy="17" r="2.2"/></svg>',
+  checklist: '<svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3"/><path d="M4 13l2 2 3-3"/><path d="M4 20l2 2 3-3"/><path d="M13 7h7M13 14h7M13 21h7"/></svg>',
+  team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 11.2A3 3 0 0 0 16 5.4"/><path d="M18 20c0-2.3-.9-4-2.3-5"/></svg>',
+  me: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c0-3.6 3.1-6.2 7-6.2s7 2.6 7 6.2"/></svg>',
+};
+function tabsView() {
+  const tabs = [['rounds', 'Rounds']];
+  if (can('inspection.manage')) tabs.push(['checklist', 'Checklist']);
+  if (can('users.manage')) tabs.push(['team', 'Team']);
+  tabs.push(['me', 'You']);
+  return '<div class="in">' + tabs.map(([k, label]) =>
+    `<button class="${S.tab === k && !S.round ? 'on' : ''}" onclick="go('${k}')">${ICON[k]}<span>${label}</span></button>`
+  ).join('') + '</div>';
+}
+function go(tab) { S.round = null; S.tab = tab; render(); if (tab === 'team' && !S.users) loadUsers(); }
+window.go = go;
+
+/* ─────────── sign in ─────────── */
+function signInView() {
+  return `${header('Sign in', 'Housekeeping rounds for every stay', { kicker: true, right: '<span></span>' })}
+  <div class="wrap center"><form class="card pad stack" style="width:100%;max-width:360px" onsubmit="doSignIn(event)">
+    <label class="f"><span>Username</span>
+      <input id="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. sunita" required></label>
+    <label class="f"><span>PIN</span>
+      <input id="p" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" required></label>
+    <button class="btn gold wide" id="go" type="submit">Sign in</button>
+    <p class="tiny faint" style="margin:4px 0 0">Ask your manager for a username and PIN. This device will remember you.</p>
+  </form></div>`;
+}
+function afterSignIn() { const u = $('#u'); if (u) u.focus(); }
+async function doSignIn(e) {
+  e.preventDefault();
+  const btn = $('#go');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  S.auth = { user: $('#u').value.trim(), pin: $('#p').value.trim() };
+  try {
+    await boot();
+    localStorage.setItem(LS, JSON.stringify(S.auth));
+  } catch (err) {
+    S.auth = null;
+    btn.disabled = false; btn.textContent = 'Sign in';
+    toast(err.message, 'bad');
+  }
+}
+function signOut() {
+  localStorage.removeItem(LS);
+  S.auth = null; S.me = null; S.setup = null; S.round = null; S.rounds = []; S.users = null;
+  render();
+}
+window.signOut = signOut; window.doSignIn = doSignIn;
+
+async function boot() {
+  const me = await api('login');
+  if (!(me.rights || []).includes('inspection.view') && me.user.role !== 'Admin') {
+    throw new Error('Your role cannot see inspections. Ask an Admin for the Caretaker or Host role.');
+  }
+  S.me = me;
+  S.setup = await api('inspectionSetup');
+  S.tab = 'rounds';
+  render();
+  loadRounds();
+}
+
+/* ─────────── rounds list ─────────── */
+/* Short on purpose: these sit beside the unit name on a phone. The round
+   screen spells the same states out in full. */
+const STATUS_LABEL = { open: 'In progress', submitted: 'For review', approved: 'Approved', rework: 'Sent back' };
+const STATUS_LONG = { open: 'In progress', submitted: 'Waiting for review', approved: 'Approved — guest-ready', rework: 'Sent back for rework' };
+
+function roundsView() {
+  const mine = S.setup || { properties: [], stages: [] };
+  const waiting = S.rounds.filter((r) => r.status === 'submitted');
+  const live = S.rounds.filter((r) => r.status === 'open' || r.status === 'rework');
+  const done = S.rounds.filter((r) => r.status === 'approved');
+  const sub = `${mine.properties.length} unit${mine.properties.length === 1 ? '' : 's'} · ${esc(S.me.user.role)}`;
+  let h = header('Rounds', sub);
+  h += '<div class="wrap">';
+
+  if (can('inspection.upload') && mine.properties.length) {
+    h += `<div class="card pad" style="margin-top:14px">
+      <div class="spread"><div><div style="font-weight:700">Start a round</div>
+        <div class="small muted">Walk the flat and shoot the checklist</div></div>
+      <button class="btn gold" onclick="startSheet()">New</button></div></div>`;
+  }
+
+  if (live.length) { h += '<h2 class="sec">In progress</h2><div class="card">' + live.map(roundRow).join('') + '</div>'; }
+  if (waiting.length) {
+    h += `<h2 class="sec">${can('inspection.review') ? 'Waiting for you' : 'Handed in'}</h2><div class="card">` + waiting.map(roundRow).join('') + '</div>';
+  }
+  if (done.length) { h += '<h2 class="sec">Approved</h2><div class="card">' + done.map(roundRow).join('') + '</div>'; }
+  if (!S.rounds.length) {
+    h += `<div class="empty"><div class="big">🧹</div><div style="font-weight:700;color:var(--ink)">No rounds yet</div>
+      <div class="small">${can('inspection.upload') ? 'Tap New to walk a flat and shoot the checklist.' : 'Rounds appear here as caretakers hand them in.'}</div></div>`;
+  }
+  h += `<div style="height:10px"></div>
+    <button class="btn ghost wide" onclick="loadRounds(true)" id="refresh">Refresh</button><div style="height:18px"></div></div>`;
+  return h;
+}
+function roundRow(r) {
+  const n = r.areasShot || 0;
+  const stay = r.stay && (r.stay.guest || r.stay.checkin)
+    ? `<span class="faint"> · </span>${esc(r.stay.guest || 'Guest')}${r.stay.checkin ? ' in ' + esc(dayLabel(r.stay.checkin)).toLowerCase() : ''}`
+    : '';
+  const by = r.submittedBy || r.startedBy || '';
+  return `<button class="lrow" onclick="openRound(${r.id})">
+    ${scoreBubble(r.score)}
+    <div class="grow">
+      <div class="spread" style="gap:7px">
+        <span class="ell" style="font-weight:700">${esc(r.property)}</span>
+        <span class="pill ${r.status}" style="flex:none">${esc(STATUS_LABEL[r.status] || r.status)}</span>
+      </div>
+      <div class="small muted ell">${esc(r.stageLabel)} · ${esc(dayLabel(r.dueDate))}${stay}</div>
+      <div class="tiny faint ell" style="margin-top:3px">
+        ${n} area${n === 1 ? '' : 's'} · ${r.photos || 0} photo${r.photos === 1 ? '' : 's'}
+        ${r.blockers ? ' · <b style="color:var(--bad)">' + r.blockers + ' blocker' + (r.blockers === 1 ? '' : 's') + '</b>' : ''}
+        ${by ? ' · ' + esc(by) : ''}${' · ' + esc(ago(r.reviewedAt || r.submittedAt || r.startedAt))}
+      </div>
+    </div>
+    <span class="chev">›</span></button>`;
+}
+function afterRounds() {}
+
+async function loadRounds(notify) {
+  try {
+    const j = await api('inspections', { status: S.filter.status, property: S.filter.property, limit: 80 });
+    S.rounds = j.rounds;
+    if (!S.round) render();
+    if (notify) toast('Up to date', 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+}
+window.loadRounds = loadRounds;
+
+function startSheet() {
+  const p = S.setup.properties;
+  sheet(`<h2 class="sec" style="margin-top:0">Start a round</h2>
+  <form class="card pad stack" onsubmit="doStart(event)">
+    <label class="f"><span>Unit</span><select id="sp" required>
+      ${p.map((x) => `<option value="${esc(x.name)}">${esc(x.name)}${x.location ? ' · ' + esc(x.location) : ''}</option>`).join('')}
+    </select></label>
+    <label class="f"><span>When</span><select id="ss">
+      ${S.setup.stages.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('')}
+    </select></label>
+    <label class="f"><span>Date</span><input id="sd" type="date" value="${istToday()}"></label>
+    <button class="btn gold wide" type="submit">Open the round</button>
+  </form>`);
+}
+window.startSheet = startSheet;
+async function doStart(e) {
+  e.preventDefault();
+  try {
+    const j = await api('openInspection', { payload: { property: $('#sp').value, stage: $('#ss').value, dueDate: $('#sd').value } });
+    closeSheet();
+    toast(j.message, 'ok');
+    await openRound(j.id);
+    loadRounds();
+  } catch (err) { toast(err.message, 'bad'); }
+}
+window.doStart = doStart;
+
+/* ─────────── one round ─────────── */
+async function openRound(id) {
+  try {
+    S.round = await api('inspection', { row: id });
+    render();
+    window.scrollTo(0, 0);
+  } catch (e) { toast(e.message, 'bad'); }
+}
+window.openRound = openRound;
+
+function roundView() {
+  const { round: r, areas, photos } = S.round;
+  const byArea = {};
+  for (const p of photos) (byArea[p.area] = byArea[p.area] || []).push(p);
+  const required = areas.filter((a) => a.required);
+  const doneReq = required.filter((a) => (byArea[a.key] || []).length >= a.minPhotos).length;
+  const pct = required.length ? Math.round((doneReq / required.length) * 100) : 100;
+  const editable = (r.status === 'open' || r.status === 'rework') && can('inspection.upload');
+  const reviewing = r.status === 'submitted' || r.status === 'approved' || can('inspection.review');
+
+  const stay = r.stay
+    ? `${r.stay.guest ? esc(r.stay.guest) + ' · ' : ''}${r.stay.checkin ? 'checks in ' + esc(dayLabel(r.stay.checkin)) : ''}${r.stay.checkinTime ? ' at ' + esc(r.stay.checkinTime) : ''}`
+    : '';
+  let h = header(r.property, `${esc(r.stageLabel)} · ${esc(dayLabel(r.dueDate))} · <span class="pill ${r.status}" style="padding:1px 7px">${esc(STATUS_LONG[r.status] || r.status)}</span>`,
+    { back: 'closeRound()' });
+  h += '<div class="wrap">';
+
+  /* status card */
+  h += `<div class="card pad" style="margin-top:14px">
+    <div class="row">${scoreBubble(r.score)}
+      <div class="grow">
+        <div class="spread small" style="margin-bottom:6px">
+          <b>${doneReq} of ${required.length} required shots</b>
+          <span class="muted">${r.photos || photos.length} photo${photos.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="bar ${pct === 100 ? 'done' : ''}"><i style="width:${pct}%"></i></div>
+        ${stay ? `<div class="tiny faint" style="margin-top:7px">${stay}</div>` : ''}
+      </div>
+    </div>`;
+  if (r.reviewNote && r.status === 'rework') {
+    h += `<div style="margin-top:12px;padding:11px 12px;border-radius:12px;background:var(--bad-soft);color:var(--bad)">
+      <div class="tiny" style="font-weight:800;letter-spacing:.08em">SENT BACK BY ${esc((r.reviewedBy || '').toUpperCase())}</div>
+      <div class="small" style="margin-top:3px;color:var(--ink)">${esc(r.reviewNote)}</div></div>`;
+  }
+  if (r.reviewNote && r.status === 'approved') {
+    h += `<div class="small muted" style="margin-top:10px">Approved by ${esc(r.reviewedBy)} ${esc(ago(r.reviewedAt))} — “${esc(r.reviewNote)}”</div>`;
+  } else if (r.status === 'approved') {
+    h += `<div class="small muted" style="margin-top:10px">Approved by ${esc(r.reviewedBy)} ${esc(ago(r.reviewedAt))}</div>`;
+  }
+  if (r.notes) h += `<div class="small muted" style="margin-top:8px">Caretaker’s note: ${esc(r.notes)}</div>`;
+  h += '</div>';
+
+  /* the checklist, grouped by room */
+  const rooms = [];
+  for (const a of areas) { if (!rooms.includes(a.room || 'Other')) rooms.push(a.room || 'Other'); }
+  for (const room of rooms) {
+    const list = areas.filter((a) => (a.room || 'Other') === room);
+    h += `<h2 class="sec">${esc(room)}</h2><div class="tiles">`;
+    for (const a of list) {
+      const shots = byArea[a.key] || [];
+      const need = a.required && shots.length < a.minPhotos;
+      const first = shots[0];
+      h += `<div class="tile ${shots.length ? 'has' : need ? 'need' : ''}" id="tile-${esc(a.key)}">
+        ${shots.length > 1 ? `<span class="cnt">${shots.length}</span>` : ''}
+        <span class="badge ${shots.length ? 'ok' : need ? 'need' : ''}">${shots.length ? '✓' : a.required ? 'Needed' : 'Optional'}</span>
+        ${first
+          ? `<img class="shot" loading="lazy" src="${imgUrl(first.attachmentId)}" alt="${esc(a.label)}" onclick="viewPhoto(${first.id})">`
+          : `<div class="ph">＋</div>`}
+        <div class="tl"><div class="tlab">${esc(a.label)}</div>
+          ${a.hint ? `<div class="thint">${esc(a.hint)}</div>` : ''}</div>
+        <div class="tact">
+          ${editable ? `<button class="btn ${shots.length ? 'ghost' : 'gold'}" onclick="pick('${esc(a.key)}')">${shots.length ? 'Add' : 'Take photo'}</button>` : ''}
+          ${shots.length ? `<button class="btn ghost" onclick="areaSheet('${esc(a.key)}')">${shots.length} shot${shots.length === 1 ? '' : 's'}</button>` : ''}
+        </div>
+        <i class="upbar" id="up-${esc(a.key)}"></i>
+      </div>`;
+    }
+    h += '</div>';
+  }
+
+  /* actions */
+  h += '<div style="height:20px"></div><div class="stack">';
+  if (editable) {
+    h += `<label class="f"><span>Anything the manager should know?</span>
+      <textarea id="rnote" placeholder="Bulb in the bedroom has gone, replaced the kettle…">${esc(r.notes)}</textarea></label>`;
+    h += `<button class="btn gold wide" id="submitBtn" onclick="doSubmit()" ${doneReq < required.length ? 'disabled' : ''}>
+      ${doneReq < required.length ? `${required.length - doneReq} shot${required.length - doneReq === 1 ? '' : 's'} still needed` : 'Hand in for review'}</button>`;
+  }
+  if (can('inspection.review') && (r.status === 'submitted' || r.status === 'rework' || r.status === 'approved')) {
+    h += `<button class="btn ghost wide" onclick="reviewMode()">Score the photos</button>`;
+    if (r.status !== 'approved') h += `<button class="btn ok wide" onclick="decide('approve')">Approve — guest-ready</button>`;
+    h += `<button class="btn ghost wide" style="color:var(--bad)" onclick="decide('rework')">Send back for rework</button>`;
+  }
+  if (can('inspection.manage')) {
+    h += `<button class="btn ghost wide" style="color:var(--bad)" onclick="doDeleteRound()">Delete this round</button>`;
+  }
+  h += '</div><div style="height:26px"></div></div>';
+  h += `<input type="file" id="filein" accept="image/*" capture="environment" multiple>`;
+  return h;
+}
+function closeRound() { S.round = null; render(); loadRounds(); }
+window.closeRound = closeRound;
+
+function afterRound() {
+  const inp = $('#filein');
+  if (inp) inp.onchange = async () => {
+    const files = [...inp.files];
+    const area = inp.dataset.area;
+    inp.value = '';
+    if (!files.length || !area) return;
+    await sendShots(area, files);
+  };
+}
+function pick(area) { const inp = $('#filein'); inp.dataset.area = area; inp.click(); }
+window.pick = pick;
+
+async function sendShots(area, files) {
+  const bar = $('#up-' + area);
+  let done = 0;
+  for (const f of files) {
+    try {
+      await upload(S.round.round.id, area, f, (frac) => {
+        if (bar) bar.style.width = Math.round(((done + frac) / files.length) * 100) + '%';
+      });
+      done++;
+    } catch (e) {
+      if (bar) bar.style.width = '0';
+      toast(e.message, 'bad');
+      break;
+    }
+  }
+  if (bar) bar.style.width = '0';
+  if (done) {
+    toast(done === 1 ? 'Photo saved' : done + ' photos saved', 'ok');
+    const keepNote = $('#rnote') ? $('#rnote').value : '';
+    await openRound(S.round.round.id);
+    if (keepNote && $('#rnote')) $('#rnote').value = keepNote;
+    const t = $('#tile-' + area);
+    if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+function areaSheet(key) {
+  const { areas, photos, round } = S.round;
+  const a = areas.find((x) => x.key === key) || { label: key };
+  const shots = photos.filter((p) => p.area === key);
+  const editable = (round.status === 'open' || round.status === 'rework') && can('inspection.upload');
+  sheet(`<h2 class="sec" style="margin-top:0">${esc(a.label)}</h2>
+    ${a.hint ? `<p class="small muted" style="margin:-4px 2px 12px">${esc(a.hint)}</p>` : ''}
+    <div class="rev">${shots.map((p) => photoCard(p, a, editable)).join('')}</div>
+    <div style="height:14px"></div>
+    ${editable ? `<button class="btn gold wide" onclick="closeSheet();pick('${esc(key)}')">Take another</button>` : ''}`);
+}
+window.areaSheet = areaSheet;
+
+function photoCard(p, a, editable) {
+  const canScore = can('inspection.review');
+  const issues = (p.issues || []).join(', ');
+  return `<div class="revcard">
+    <img loading="lazy" src="${imgUrl(p.attachmentId)}" alt="${esc(a.label)}">
+    <div class="pad">
+      <div class="spread">
+        <div class="tiny faint">${esc(p.uploadedBy)} · ${esc(ago(p.uploadedAt))}</div>
+        ${p.score !== null ? `<span class="pill ${p.verdict === 'blocker' ? 'rework' : p.verdict === 'issue' ? 'open' : 'approved'}">${p.score}/10${p.source === 'ai' ? ' · AI' : ''}</span>` : '<span class="pill line">Not scored</span>'}
+      </div>
+      ${issues ? `<div class="small" style="margin-top:6px;color:var(--bad)">${esc(issues)}</div>` : ''}
+      ${p.note ? `<div class="small muted" style="margin-top:4px">${esc(p.note)}</div>` : ''}
+      ${canScore ? `
+      <div class="scorerow">${[0,1,2,3,4,5,6,7,8,9,10].map((n) =>
+        `<button class="sc ${n <= 4 ? 'lo' : n >= 8 ? 'hi' : ''} ${p.score === n ? 'on' : ''}" onclick="setScore(${p.id},${n})">${n}</button>`).join('')}</div>
+      <div class="row" style="margin-top:9px;flex-wrap:wrap">
+        ${['clean','issue','blocker'].map((v) =>
+          `<button class="vch ${v} ${p.verdict === v ? 'on' : ''}" onclick="setVerdict(${p.id},'${v}')">${v === 'clean' ? 'Clean' : v === 'issue' ? 'Issue' : 'Blocker'}</button>`).join('')}
+        <button class="vch" onclick="noteSheet(${p.id})">Note…</button>
+      </div>` : ''}
+      ${editable || canScore ? `<div style="margin-top:10px"><button class="btn ghost sm" style="color:var(--bad)" onclick="delPhoto(${p.id})">Delete photo</button></div>` : ''}
+    </div></div>`;
+}
+
+function viewPhoto(photoId) {
+  const p = S.round.photos.find((x) => x.id === photoId);
+  if (!p) return;
+  const a = S.round.areas.find((x) => x.key === p.area) || { label: p.area };
+  areaSheet(a.key);
+}
+window.viewPhoto = viewPhoto;
+
+async function patchPhoto(id, fields) {
+  const p = S.round.photos.find((x) => x.id === id) || {};
+  const payload = {
+    id,
+    score: 'score' in fields ? fields.score : p.score,
+    verdict: 'verdict' in fields ? fields.verdict : p.verdict,
+    issues: 'issues' in fields ? fields.issues : p.issues,
+    note: 'note' in fields ? fields.note : p.note,
+  };
+  try {
+    const j = await api('scoreInspectionPhoto', { payload });
+    toast(j.message, 'ok');
+    const openArea = p.area;
+    S.round = await api('inspection', { row: S.round.round.id });
+    render();
+    if (openArea) areaSheet(openArea);
+    loadRounds();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+const setScore = (id, n) => patchPhoto(id, { score: n, verdict: (S.round.photos.find((x) => x.id === id) || {}).verdict || (n >= 8 ? 'clean' : n >= 5 ? 'issue' : 'blocker') });
+const setVerdict = (id, v) => patchPhoto(id, { verdict: v });
+window.setScore = setScore; window.setVerdict = setVerdict;
+
+function noteSheet(id) {
+  const p = S.round.photos.find((x) => x.id === id) || {};
+  sheet(`<h2 class="sec" style="margin-top:0">What is wrong with this shot?</h2>
+  <form class="card pad stack" onsubmit="saveNote(event,${id})">
+    <label class="f"><span>Issues (comma separated)</span>
+      <input id="iss" type="text" value="${esc((p.issues || []).join(', '))}" placeholder="hair on floor, mirror streaked"></label>
+    <label class="f"><span>Note for the caretaker</span>
+      <textarea id="pn" placeholder="Redo this one with the light on">${esc(p.note)}</textarea></label>
+    <button class="btn gold wide" type="submit">Save</button>
+  </form>`);
+}
+window.noteSheet = noteSheet;
+function saveNote(e, id) {
+  e.preventDefault();
+  const issues = $('#iss').value.split(',').map((s) => s.trim()).filter(Boolean);
+  closeSheet();
+  patchPhoto(id, { issues, note: $('#pn').value });
+}
+window.saveNote = saveNote;
+
+async function delPhoto(id) {
+  if (!confirm('Delete this photo?')) return;
+  try {
+    const j = await api('deleteInspectionPhoto', { id });
+    closeSheet();
+    toast(j.message, 'ok');
+    S.round = await api('inspection', { row: S.round.round.id });
+    render();
+    loadRounds();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+window.delPhoto = delPhoto;
+
+async function doSubmit() {
+  const btn = $('#submitBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const j = await api('submitInspection', { row: S.round.round.id, payload: { notes: ($('#rnote') || {}).value || '' } });
+    toast(j.message, 'ok');
+    S.round = null; render(); loadRounds();
+  } catch (e) {
+    toast(e.message, 'bad');
+    btn.disabled = false; btn.textContent = 'Hand in for review';
+  }
+}
+window.doSubmit = doSubmit;
+
+function reviewMode() {
+  const { areas, photos, round } = S.round;
+  if (!photos.length) return toast('No photos to score yet', 'bad');
+  const byKey = Object.fromEntries(areas.map((a) => [a.key, a]));
+  sheet(`<h2 class="sec" style="margin-top:0">${esc(round.property)} — every shot</h2>
+    <p class="small muted" style="margin:-4px 2px 12px">Tap a figure out of 10 on each photo. The round's score is the average, scaled by how much of the checklist was shot.</p>
+    <div class="rev">${photos.map((p) => photoCard(p, byKey[p.area] || { label: p.area }, false)).join('')}</div>`);
+}
+window.reviewMode = reviewMode;
+
+function decide(decision) {
+  if (decision === 'approve') {
+    sheet(`<h2 class="sec" style="margin-top:0">Approve this round</h2>
+    <form class="card pad stack" onsubmit="sendDecision(event,'approve')">
+      <p class="small muted" style="margin:0">The unit is signed off as guest-ready. ${esc(S.round.round.property)}, ${esc(dayLabel(S.round.round.dueDate))}.</p>
+      <label class="f" style="margin:0"><span>Note (optional)</span><textarea id="dn" placeholder="Spotless, welcome tray set"></textarea></label>
+      <button class="btn ok wide" type="submit">Approve</button>
+    </form>`);
+  } else {
+    sheet(`<h2 class="sec" style="margin-top:0">Send back for rework</h2>
+    <form class="card pad stack" onsubmit="sendDecision(event,'rework')">
+      <label class="f" style="margin:0"><span>What needs redoing? The caretaker sees only this.</span>
+        <textarea id="dn" placeholder="Bathroom mirror is streaked and the bin was not emptied — redo both shots." required></textarea></label>
+      <button class="btn bad wide" type="submit">Send back</button>
+    </form>`);
+  }
+}
+window.decide = decide;
+async function sendDecision(e, decision) {
+  e.preventDefault();
+  try {
+    const j = await api('reviewInspection', { row: S.round.round.id, payload: { decision, note: $('#dn').value } });
+    closeSheet(); toast(j.message, 'ok');
+    S.round = null; render(); loadRounds();
+  } catch (err) { toast(err.message, 'bad'); }
+}
+window.sendDecision = sendDecision;
+
+async function doDeleteRound() {
+  if (!confirm('Delete this round and all its photos? This cannot be undone.')) return;
+  try {
+    const j = await api('deleteInspection', { row: S.round.round.id });
+    toast(j.message, 'ok');
+    S.round = null; render(); loadRounds();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+window.doDeleteRound = doDeleteRound;
+
+/* ─────────── checklist editor ─────────── */
+function checklistView() {
+  const areas = S.setup.areas;
+  const house = areas.filter((a) => !a.property);
+  const units = {};
+  for (const a of areas) if (a.property) (units[a.property] = units[a.property] || []).push(a);
+  let h = header('Checklist', 'What has to be photographed, and in what order');
+  h += '<div class="wrap">';
+  h += `<div class="card pad" style="margin-top:14px"><div class="spread">
+    <div><div style="font-weight:700">House standard</div>
+    <div class="small muted">${house.length} steps · every unit</div></div>
+    ${isAdmin() ? '<button class="btn gold sm" onclick="areaForm()">Add step</button>' : ''}</div></div>`;
+  h += '<div class="card" style="margin-top:12px">' + (house.map(areaRow).join('') || '<div class="pad muted small">No steps yet.</div>') + '</div>';
+  for (const [unit, list] of Object.entries(units)) {
+    h += `<h2 class="sec">${esc(unit)} only</h2><div class="card">${list.map(areaRow).join('')}</div>`;
+  }
+  h += `<h2 class="sec">Add a step to one unit</h2>
+    <div class="card pad"><button class="btn ghost wide" onclick="areaForm(null, true)">Add a unit-specific step</button></div>
+    <div style="height:24px"></div></div>`;
+  return h;
+}
+function areaRow(a) {
+  return `<button class="lrow" onclick="areaForm(${a.id})">
+    <div class="grow"><div style="font-weight:650" class="ell">${esc(a.label)}</div>
+      <div class="tiny faint ell">${esc(a.room || '—')} · ${a.required ? 'required' : 'optional'}${a.minPhotos > 1 ? ' · ' + a.minPhotos + ' photos' : ''}</div></div>
+    <span class="chev">›</span></button>`;
+}
+function areaForm(id, forUnit) {
+  const a = id ? S.setup.areas.find((x) => x.id === id) : null;
+  const rooms = [...new Set(S.setup.areas.map((x) => x.room).filter(Boolean))];
+  sheet(`<h2 class="sec" style="margin-top:0">${a ? 'Edit step' : 'New step'}</h2>
+  <form class="card pad" onsubmit="saveArea(event,${id || 0})">
+    ${a ? '' : `<label class="f"><span>Applies to</span><select id="ap">
+      ${isAdmin() && !forUnit ? '<option value="">Every unit (house standard)</option>' : ''}
+      ${S.setup.properties.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}
+    </select></label>`}
+    <label class="f"><span>What to photograph</span>
+      <input id="al" type="text" value="${esc(a ? a.label : '')}" placeholder="Kitchen counter & sink" required></label>
+    <label class="f"><span>Instruction for the cleaner</span>
+      <textarea id="ah" placeholder="From the doorway. Counter clear, nothing in the sink.">${esc(a ? a.hint : '')}</textarea></label>
+    <label class="f"><span>Room</span>
+      <input id="ar" type="text" list="rooms" value="${esc(a ? a.room : '')}" placeholder="Kitchen">
+      <datalist id="rooms">${rooms.map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
+    <div class="row" style="gap:12px">
+      <label class="f grow"><span>Photos needed</span><input id="am" type="number" min="1" max="6" value="${a ? a.minPhotos : 1}"></label>
+      <label class="f grow"><span>Order</span><input id="as" type="number" value="${a ? a.sort : 0}"></label>
+    </div>
+    <label class="chk" style="margin-bottom:14px"><input id="aq" type="checkbox" ${!a || a.required ? 'checked' : ''}><span>Required — the round cannot be handed in without it</span></label>
+    <button class="btn gold wide" type="submit">Save</button>
+    ${a ? `<div style="height:10px"></div><button type="button" class="btn ghost wide" style="color:var(--bad)" onclick="removeArea(${a.id})">Remove this step</button>` : ''}
+  </form>`);
+}
+window.areaForm = areaForm;
+async function saveArea(e, id) {
+  e.preventDefault();
+  const a = id ? S.setup.areas.find((x) => x.id === id) : null;
+  const payload = {
+    id: id || undefined,
+    property: a ? a.property : ($('#ap') ? $('#ap').value : ''),
+    key: a ? a.key : undefined,
+    label: $('#al').value, hint: $('#ah').value, room: $('#ar').value,
+    minPhotos: Number($('#am').value) || 1, sort: Number($('#as').value) || 0,
+    required: $('#aq').checked, stage: 'pre_arrival',
+  };
+  try {
+    const j = await api('saveInspectionArea', { payload });
+    closeSheet(); toast(j.message, 'ok');
+    S.setup = await api('inspectionSetup'); render();
+  } catch (err) { toast(err.message, 'bad'); }
+}
+window.saveArea = saveArea;
+async function removeArea(id) {
+  if (!confirm('Remove this step? Rounds already handed in keep it.')) return;
+  try {
+    const j = await api('removeInspectionArea', { payload: { id } });
+    closeSheet(); toast(j.message, 'ok');
+    S.setup = await api('inspectionSetup'); render();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+window.removeArea = removeArea;
+
+/* ─────────── team ─────────── */
+async function loadUsers() {
+  try { S.users = await api('users'); if (S.tab === 'team') render(); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+window.loadUsers = loadUsers;
+
+const ROLE_NOTE = {
+  Admin: 'Everything, no approvals',
+  Manager: 'Runs the operation, approves rounds',
+  Viewer: 'Reads the books, no edits',
+  Caretaker: 'Shoots and hands in rounds. No books, no guest IDs.',
+  Host: 'Sees rounds on their own units only',
+};
+function teamView() {
+  let h = header('Team', 'Who can do what');
+  h += '<div class="wrap">';
+  if (!S.users) return h + '<div class="center"><span class="muted">Loading…</span></div></div>';
+  h += `<div class="card pad" style="margin-top:14px"><div class="spread">
+    <div><div style="font-weight:700">${S.users.users.length} people</div>
+    <div class="small muted">Caretakers only ever see their own units</div></div>
+    <button class="btn gold sm" onclick="userForm()">Add</button></div></div>`;
+  const by = {};
+  for (const u of S.users.users) (by[u.role] = by[u.role] || []).push(u);
+  for (const role of ['Admin', 'Manager', 'Caretaker', 'Host', 'Viewer']) {
+    const list = by[role] || [];
+    if (!list.length) continue;
+    h += `<h2 class="sec">${esc(role)} · <span style="text-transform:none;letter-spacing:0;font-weight:600">${esc(ROLE_NOTE[role] || '')}</span></h2>
+      <div class="card">${list.map(userRow).join('')}</div>`;
+  }
+  h += '<div style="height:24px"></div></div>';
+  return h;
+}
+function userRow(u) {
+  const scope = (u.propertyScope || []).length ? u.propertyScope.join(', ') : 'every unit';
+  return `<button class="lrow" onclick="userForm(${u.id})">
+    <span class="avatar">${esc(initials(u.username))}</span>
+    <div class="grow"><div style="font-weight:650" class="ell">${esc(u.username)}${u.active ? '' : ' <span class="pill line">off</span>'}</div>
+      <div class="tiny faint ell">${esc(scope)}${u.managerName ? ' · reports to ' + esc(u.managerName) : ''}</div></div>
+    <span class="chev">›</span></button>`;
+}
+function userForm(id) {
+  const u = id ? S.users.users.find((x) => x.id === id) : null;
+  const approvers = S.users.users.filter((x) => x.active && (x.role === 'Admin' || x.role === 'Manager'));
+  const props = S.setup.properties;
+  sheet(`<h2 class="sec" style="margin-top:0">${u ? esc(u.username) : 'New person'}</h2>
+  <form class="card pad" onsubmit="saveUser(event,${id || 0})">
+    ${u ? '' : `<label class="f"><span>Username</span>
+      <input id="uu" type="text" autocapitalize="none" spellcheck="false" placeholder="sunita" required></label>`}
+    <label class="f"><span>Role</span><select id="ur">
+      ${['Caretaker','Host','Manager','Viewer','Admin'].map((r) =>
+        `<option value="${r}" ${u && u.role === r ? 'selected' : ''}>${r} — ${esc(ROLE_NOTE[r])}</option>`).join('')}
+    </select></label>
+    <label class="f"><span>PIN ${u ? '(leave blank to keep)' : ''}</span>
+      <input id="up" type="text" inputmode="numeric" placeholder="4–8 digits" ${u ? '' : 'required'}></label>
+    <label class="f"><span>Approvals go to</span><select id="um">
+      <option value="0" ${u && u.managerId === 0 ? 'selected' : ''}>Any admin</option>
+      ${approvers.map((a) => `<option value="${a.id}" ${u && u.managerId === a.id ? 'selected' : ''}>${esc(a.username)}</option>`).join('')}
+    </select></label>
+    <div class="f"><span style="display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:5px">Units they may see</span>
+      <div class="card pad" style="box-shadow:none">
+        <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="uall" ${!u || !(u.propertyScope || []).length ? 'checked' : ''} onchange="document.querySelectorAll('.uscope').forEach(e=>e.disabled=this.checked)"><span>Every unit</span></label>
+        ${props.map((p) => `<label class="chk" style="margin-top:7px"><input class="uscope" type="checkbox" value="${esc(p.name)}"
+          ${u && (u.propertyScope || []).includes(p.name) ? 'checked' : ''} ${!u || !(u.propertyScope || []).length ? 'disabled' : ''}><span>${esc(p.name)}</span></label>`).join('')}
+      </div></div>
+    ${u ? `<label class="chk" style="margin-bottom:14px"><input id="ua" type="checkbox" ${u.active ? 'checked' : ''}><span>Active — can sign in</span></label>` : ''}
+    <button class="btn gold wide" type="submit">Save</button>
+  </form>`);
+}
+window.userForm = userForm;
+async function saveUser(e, id) {
+  e.preventDefault();
+  const role = $('#ur').value;
+  const all = $('#uall').checked;
+  const scope = all ? [] : [...document.querySelectorAll('.uscope')].filter((x) => x.checked).map((x) => x.value);
+  const payload = { role, propertyScope: scope };
+  if ($('#up').value) payload.pin = $('#up').value;
+  if (role !== 'Admin') payload.managerId = Number($('#um').value);
+  try {
+    let j;
+    if (id) {
+      payload.active = $('#ua').checked;
+      j = await api('updateUser', { row: id, payload });
+    } else {
+      payload.username = $('#uu').value;
+      j = await api('addUser', { payload });
+    }
+    closeSheet(); toast(j.message, 'ok');
+    await loadUsers();
+  } catch (err) { toast(err.message, 'bad'); }
+}
+window.saveUser = saveUser;
+
+/* ─────────── you ─────────── */
+function meView() {
+  const u = S.me.user;
+  const scope = (u.scope || []).length ? u.scope.join(', ') : 'every unit';
+  let h = header('You', esc(u.role));
+  h += `<div class="wrap"><div class="card pad" style="margin-top:14px">
+    <div class="row"><span class="avatar" style="width:46px;height:46px;font-size:17px">${esc(initials(u.username))}</span>
+    <div class="grow"><div style="font-weight:700;font-size:17px">${esc(u.username)}</div>
+      <div class="small muted">${esc(u.role)} · ${esc(scope)}</div></div></div>
+  </div>
+  <h2 class="sec">What you can do</h2>
+  <div class="card">
+    ${[['inspection.upload','Shoot & hand in rounds'],['inspection.review','Score, approve & send back'],
+       ['inspection.manage','Edit the photo checklist'],['users.manage','Manage people'],
+       ['logs.read','Read the books'],['ids.view','Open guest ID documents']]
+      .map(([k, label]) => `<div class="lrow"><div class="grow small">${esc(label)}</div>
+        <span class="pill ${can(k) ? 'approved' : 'line'}">${can(k) ? 'yes' : 'no'}</span></div>`).join('')}
+  </div>
+  <div style="height:16px"></div>
+  ${u.id ? '<button class="btn ghost wide" onclick="pinSheet()">Change my PIN</button><div style="height:10px"></div>' : ''}
+  <button class="btn ghost wide" style="color:var(--bad)" onclick="signOut()">Sign out</button>
+  <p class="tiny faint" style="text-align:center;margin-top:18px">Stay Ready · Roam in Heels</p>
+  <div style="height:20px"></div></div>`;
+  return h;
+}
+function pinSheet() {
+  sheet(`<h2 class="sec" style="margin-top:0">Change my PIN</h2>
+  <form class="card pad stack" onsubmit="savePin(event)">
+    <label class="f"><span>Current PIN</span><input id="pc" type="password" inputmode="numeric" required></label>
+    <label class="f"><span>New PIN (4–8 digits)</span><input id="pn2" type="password" inputmode="numeric" required></label>
+    <button class="btn gold wide" type="submit">Change it</button>
+  </form>`);
+}
+window.pinSheet = pinSheet;
+async function savePin(e) {
+  e.preventDefault();
+  try {
+    const pin = $('#pn2').value;
+    const j = await api('changePin', { payload: { current: $('#pc').value, pin } });
+    S.auth.pin = pin;
+    localStorage.setItem(LS, JSON.stringify(S.auth));
+    closeSheet(); toast(j.message, 'ok');
+  } catch (err) { toast(err.message, 'bad'); }
+}
+window.savePin = savePin;
+
+/* ─────────── start ─────────── */
+(async function init() {
+  try { S.auth = JSON.parse(localStorage.getItem(LS) || 'null'); } catch {}
+  if (!S.auth) return render();
+  $('#app').innerHTML = '<div class="center"><span class="muted">Signing in…</span></div>';
+  try { await boot(); }
+  catch (e) { S.auth = null; localStorage.removeItem(LS); render(); toast(e.message, 'bad'); }
+})();
+
+/* A round left open on a phone in a pocket should not show stale photos when
+   it comes back out. */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.me && !S.round) loadRounds();
+});
+</script>
+</body>
+</html>

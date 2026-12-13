@@ -18,7 +18,7 @@ import { useToast } from './ui';
 // rights. Report, with Ask AI, is the whole of Analytics.
 //
 // Which studios and which tabs a user sees depends on their role's rights.
-export type Studio = 'ops' | 'analytics' | 'marketing' | 'content';
+export type Studio = 'ops' | 'analytics' | 'marketing' | 'content' | 'caretaker';
 export type Tab = 'action' | 'cal' | 'dash' | 'add' | 'team';
 /* Which studio owns each tab. Screens all over the app jump sideways by
    calling setTab() — the Report's "Total Pending" opens the Action tab, a log
@@ -401,10 +401,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
      have no rights of their own on the server yet — gating them on reports.view
      (or Admin) is what keeps a caretaker, whose whole job is a Stay Ready
      round, out of the studios where the money and the brand live. */
-  const studios = (['ops', 'analytics', 'marketing', 'content'] as Studio[]).filter((st) =>
-    st === 'ops' ? opsTabs.length > 0
-      : st === 'analytics' ? can('reports.view')
-        : me?.role === 'Admin' || can('reports.view'));
+  /* A caretaker's whole job is the daily round, and the two caretaking roles
+     carry no other right at all. Rather than let the Team tab — which every
+     signed-in user gets — pull them into Operations, they are given the one
+     studio and nothing else: no hub to choose from, so the app opens straight
+     into the unit list (see the single-studio effect below). Everyone else is
+     unaffected, and an Admin who also cleans sees the studio alongside the
+     rest. */
+  const cleans = can('inspection.upload');
+  const cleansOnly = cleans && !can('reports.view') && !can('calendar.view')
+    && !can('action.view') && !can('logs.read') && addSegs.length === 0;
+  const studios = (cleansOnly ? ['caretaker'] as Studio[]
+    : (['ops', 'analytics', 'marketing', 'content', 'caretaker'] as Studio[]).filter((st) =>
+      st === 'caretaker' ? cleans
+        : st === 'ops' ? opsTabs.length > 0
+          : st === 'analytics' ? can('reports.view')
+            : me?.role === 'Admin' || can('reports.view')));
 
   /* Opening a tab opens its studio with it: see TAB_STUDIO. The sign-in paths
      below deliberately use setTabRaw — they choose the landing tab inside

@@ -17,6 +17,7 @@ import { StoreProvider, useStore, Tab, AddSeg, AnaSeg, ConSeg, MktSeg } from './
 import { TAB_ICONS } from './src/icons';
 import { ANA_TABS, CON_SECTIONS, MKT_SECTIONS, MKT_TABS, OPS_TABS, STUDIOS } from './src/studios';
 import StudioHome from './src/screens/StudioHome';
+import CaretakerScreen from './src/screens/CaretakerScreen';
 import ShellStudio from './src/screens/ShellStudio';
 import CampaignStudio from './src/screens/CampaignStudio';
 import { AIAnalyst } from './src/AIAnalyst';
@@ -449,6 +450,14 @@ function Root() {
         <TabStage active={s.studio === 'content'}>
           <ShellStudio sections={CON_SECTIONS} active={s.conSeg} />
         </TabStage>
+        {/* Caretaker: one screen, no tab bar of its own. The studio IS the
+            round — picking a flat and working down it — so a bar across the
+            bottom would be a row of one. */}
+        {s.studios.includes('caretaker') ? (
+          <TabStage active={s.studio === 'caretaker'}>
+            <CaretakerScreen />
+          </TabStage>
+        ) : null}
       </View>
 
       {bar ? (
