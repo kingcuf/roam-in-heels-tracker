@@ -3,7 +3,6 @@ import {
   ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, G } from '../theme';
 import { useStore } from '../store';
 import { api } from '../api';
@@ -66,6 +65,12 @@ export default function CaretakerScreen() {
   const [shooting, setShooting] = useState('');
   const [saving, setSaving] = useState(false);
 
+  /* Today's state per flat, for the badge on each photo. Worth a second
+     call: a caretaker who has already done 3028 this morning should be able
+     to see that from the grid rather than by opening it. If the call fails
+     the badges simply do not appear — picking a flat still works. */
+  const [today, setToday] = useState<Record<string, string>>({});
+
   /* ── loading ── */
   useEffect(() => {
     let live = true;
@@ -74,6 +79,20 @@ export default function CaretakerScreen() {
       .catch((e: any) => { if (live) setLoadErr(e?.message || 'Could not load'); });
     return () => { live = false; };
   }, [s.pin]);
+
+  /* Re-read whenever the caretaker comes back to the grid, so a flat they
+     have just finished is marked done without a reload. */
+  useEffect(() => {
+    if (prop) return;
+    let live = true;
+    api.cleaningToday(s.pin)
+      .then((r: any) => {
+        if (!live || !r?.ok) return;
+        setToday(Object.fromEntries((r.units || []).map((u: any) => [u.property, u.status])));
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [s.pin, prop]);
 
   const loadRound = useCallback(async (id: number) => {
     const r = await api.inspection(s.pin, id);
@@ -202,7 +221,8 @@ export default function CaretakerScreen() {
           <View style={st.units}>
             {setup.properties.map((p) => (
               <UnitCard
-                key={p.name} name={p.name} busy={opening === p.name}
+                key={p.name} name={p.name} where={p.location || ''}
+                state={today[p.name]} busy={opening === p.name}
                 onPress={() => openUnit(p.name)}
               />
             ))}
@@ -314,29 +334,48 @@ export default function CaretakerScreen() {
 /* ── one flat ──────────────────────────────────────────────────────────────
    Photo first and the number huge on top of it: the flats are told apart by
    sight long before the address is read. */
-function UnitCard({ name, busy, onPress }: { name: string; busy: boolean; onPress: () => void }) {
+/* The flat's own day, for the badge on its photo. */
+const UNIT_STATE: Record<string, { t: string; dot: string }> = {
+  none: { t: 'To clean', dot: C.muted },
+  open: { t: 'Started', dot: C.amber },
+  submitted: { t: 'Done today', dot: C.green },
+  approved: { t: 'Done today', dot: C.green },
+  rework: { t: 'Do again', dot: C.red },
+};
+
+function UnitCard({ name, where, state, busy, onPress }: {
+  name: string; where: string; state?: string; busy: boolean; onPress: () => void;
+}) {
   /* coverFor is keyed by the unit number, not the property name: '3028',
      never 'Spira 3028'. */
   const no = unitNo(name);
   const cover = coverFor(no);
+  const tag = state ? UNIT_STATE[state] : null;
   return (
     <Pressable
       onPress={onPress} disabled={busy}
       style={({ pressed }: any) => [st.unit, pressed && st.pressed]}
-      accessibilityRole="button" accessibilityLabel={`Clean unit ${no || name}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Clean unit ${no || name}${tag ? '. ' + tag.t : ''}`}
     >
-      {cover ? <Image source={cover} style={st.unitImg} resizeMode="cover" /> : <View style={[st.unitImg, st.unitBlank]} />}
-      <LinearGradient
-        colors={['rgba(10,22,28,0)', 'rgba(10,22,28,0.78)']}
-        start={{ x: 0, y: 0.25 }} end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFill as any}
-      />
-      <View style={st.unitTxt}>
-        <Text style={st.unitNo} numberOfLines={1}>{no || name}</Text>
+      {/* The photograph is left alone. It used to carry the number burnt into
+          a dark gradient across its bottom third, which meant every flat was
+          half in shadow to make one word legible. The number reads better
+          under the picture than over it, and the room reads better clean. */}
+      <View style={st.unitShot}>
+        {cover ? <Image source={cover} style={st.unitImg} resizeMode="cover" /> : <View style={[st.unitImg, st.unitBlank]} />}
+        {tag ? (
+          <View style={st.unitTag}>
+            <View style={[st.unitDot, { backgroundColor: tag.dot }]} />
+            <Text style={st.unitTagT}>{tag.t}</Text>
+          </View>
+        ) : null}
+        {busy ? (
+          <View style={st.unitBusy}><ActivityIndicator color="#fff" size="large" /></View>
+        ) : null}
       </View>
-      {busy ? (
-        <View style={st.unitBusy}><ActivityIndicator color="#fff" size="large" /></View>
-      ) : null}
+      <Text style={st.unitNo} numberOfLines={1}>{no || name}</Text>
+      {where ? <Text style={st.unitWhere} numberOfLines={1}>{where}</Text> : null}
     </Pressable>
   );
 }
@@ -450,11 +489,23 @@ const st = StyleSheet.create({
 
   /* flats */
   units: { gap: 12 },
-  unit: { height: 132, borderRadius: 24, overflow: 'hidden', backgroundColor: C.card },
+  /* The caption belongs to the photo above it, so the air between cards
+     has to beat the air between a photo and its own number. */
+  unit: { marginBottom: 16 },
+  /* 4:3, so the room is shown rather than hinted at. */
+  unitShot: { width: '100%', aspectRatio: 4 / 3, borderRadius: 18, overflow: 'hidden', backgroundColor: C.card },
   unitImg: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   unitBlank: { backgroundColor: '#D9CFC2' },
-  unitTxt: { position: 'absolute', left: 18, right: 18, bottom: 14 },
-  unitNo: { color: '#fff', fontSize: 40, fontFamily: F.xbold, letterSpacing: -1.4 },
+  unitTag: {
+    position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 7,
+    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#fff',
+    shadowColor: '#0A161C', shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
+  unitDot: { width: 8, height: 8, borderRadius: 4 },
+  unitTagT: { fontSize: 13, color: C.ink, fontFamily: F.bold },
+  /* The same voice as before, moved below the picture. */
+  unitNo: { color: C.ink, fontSize: 30, fontFamily: F.xbold, letterSpacing: -1, marginTop: 11 },
+  unitWhere: { fontSize: 14.5, color: C.muted, fontFamily: F.semi, marginTop: 1 },
   unitBusy: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,22,28,0.45)' },
 
   /* the bar */
