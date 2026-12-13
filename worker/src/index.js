@@ -29,7 +29,7 @@ import { listCampaigns, saveCampaign, removeCampaign, uploadCampaignImage, delet
 import { inspectionSetup, listInspections, getInspection, saveInspectionArea, removeInspectionArea,
          openInspection, uploadInspectionPhoto, deleteInspectionPhoto, submitInspection,
          reviewInspection, scoreInspectionPhoto, deleteInspection, aiTarget,
-         saveInspectionStock } from './inspections.js';
+         saveInspectionStock, cleaningToday } from './inspections.js';
 import { stayReadyPage } from './stayready.js';
 import { clientIp, throttleCheck, recordFail, clearFails } from './throttle.js';
 import { uploadAvatar, deleteAvatar, getAvatar, avatarAt, avatarMap } from './avatars.js';
@@ -351,6 +351,7 @@ const worker = {
         case 'openInspection':   out = await openInspection(env, me, payload); break;
         case 'submitInspection': out = await submitInspection(env, me, { ...payload, row }); break;
         case 'saveInspectionStock': out = await saveInspectionStock(env, me, { ...payload, row }); break;
+        case 'cleaningToday':    out = await cleaningToday(env, me, p); break;
         case 'reviewInspection': out = await reviewInspection(env, me, { ...payload, row }); break;
         case 'scoreInspectionPhoto': out = await scoreInspectionPhoto(env, me, { ...payload, id: payload.id === undefined ? Number(p.id) : payload.id }); break;
         case 'deleteInspectionPhoto': out = await deleteInspectionPhoto(env, me, Number(p.id || payload.id)); break;

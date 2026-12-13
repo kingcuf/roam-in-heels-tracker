@@ -32,7 +32,7 @@ import TaskForm from './TaskForm';
 
    All figures come from the same computeX functions the Dashboard uses. */
 
-type SectionKey = 'ci' | 'co' | 'up' | 'rev' | 'ids' | 'pay' | 'low' | 'act' | 'enq';
+type SectionKey = 'ci' | 'co' | 'up' | 'rev' | 'ids' | 'pay' | 'low' | 'act' | 'enq' | 'clean';
 type Tone = { ink: string; bg: string };
 const TONE: Record<SectionKey, Tone> = {
   ci: { ink: C.green, bg: C.greenbg },
@@ -44,6 +44,7 @@ const TONE: Record<SectionKey, Tone> = {
   low: { ink: C.amber, bg: C.amberbg },
   act: { ink: C.navy, bg: C.bone },
   enq: { ink: C.blue2, bg: C.amberbg },
+  clean: { ink: C.green, bg: C.greenbg },
 };
 const TITLE: Record<SectionKey, string> = {
   ci: 'Arriving today',
@@ -55,7 +56,16 @@ const TITLE: Record<SectionKey, string> = {
   low: 'Low stock',
   act: 'To-do list',
   enq: 'Website enquiries',
+  clean: 'Cleaning today',
 };
+/* One unit's day, as cleaningToday reports it. status 'none' = nobody has
+   opened a round for this flat today. */
+type CleanUnit = {
+  property: string; id?: number; status: 'none' | 'open' | 'submitted' | 'approved' | 'rework';
+  done: number; need: number; by: string; at: string; answered: boolean;
+  short: { key: string; label: string; state: 'low' | 'out' }[];
+};
+
 const UPCOMING_CAP = 60;
 const DAY = 86400000;
 
@@ -179,14 +189,42 @@ export default function ActionScreen() {
   const idByRow = useMemo(() => { const m: Record<number, IdItem> = {}; ids.forEach((x) => { m[x.row] = x; }); return m; }, [ids]);
   const idsSoon = ids.filter((x) => { const n = daysFromToday(x.ci); return n !== null && n <= 2; }).length;
 
+  /* ── today's cleaning ─────────────────────────────────────────────────
+     One call for every unit: whether the daily round happened, how far it
+     got, and what the caretaker said is running out. Kept out of the big
+     dashboard payload because it moves through the day and the rest does
+     not. Anyone who can see a round sees this; a Host sees only their own
+     flats, because the server scopes it rather than this screen. */
+  const [clean, setClean] = useState<{ date: string; units: CleanUnit[] }>({ date: '', units: [] });
+  const canSeeClean = s.can('inspection.view');
+  const shortAll = clean.units.flatMap((u) => u.short.map((x) => ({ ...x, property: u.property })));
+  const outAll = shortAll.filter((x) => x.state === 'out').length;
+  const notDone = clean.units.filter((u) => u.status === 'none' || u.status === 'open').length;
+
   const count: Record<SectionKey, number> = {
     ci: ci.today.length, co: ci.checkoutsToday.length, up: ci.upcoming.length,
     rev: rev.length, ids: ids.length, pay: pay.list.length, low: low.length,
     act: tasks.due.length, enq: enq.fresh.length,
+    /* The tile counts what is NOT done, like every other tile here: a flat
+       nobody has been to, or one handed in with something to restock. A zero
+       means the day is clear, which is the point of the row. */
+    clean: clean.units.filter((u) => u.status === 'none' || u.status === 'open' || u.short.length).length,
   };
   useEffect(() => {
     if (page && page !== 'act' && page !== 'enq' && page !== 'ci' && page !== 'co' && !count[page]) setPage(null);
   }, [page, count[page as SectionKey]]);
+
+  /* Re-read on the way into the page as well as on mount: the round is being
+     shot while this screen is open, so a tile read ten minutes ago is stale
+     by the time anyone taps it. */
+  useEffect(() => {
+    if (!canSeeClean) return;
+    let live = true;
+    api.cleaningToday(s.pin)
+      .then((r: any) => { if (live && r?.ok) setClean({ date: r.date, units: r.units || [] }); })
+      .catch(() => {});       // on failure the tile simply reads as nothing yet
+    return () => { live = false; };
+  }, [s.pin, canSeeClean, page === 'clean']);
 
   /* ── writes ── */
   const selRows = pay.list.filter((p) => selPay[p.row] && !reqFor('payout', p.row));
@@ -465,6 +503,16 @@ export default function ActionScreen() {
             <LowRow key={'low' + i.r} i={i} onAdd={() => addStock(i)} />
           ))}
 
+          {page === 'clean' && (
+            <View>
+              {/* Not-done first: this page is read to find out what still
+                  needs chasing, not to admire the flats that are finished. */}
+              {[...clean.units].sort((a, b) => rank(a) - rank(b)).map((u) => (
+                <CleanRow key={'cl' + u.property} u={u} />
+              ))}
+            </View>
+          )}
+
           {page === 'enq' && (() => {
             const list = enq.all.filter((e) => e.status === enqTab);
             if (!list.length) return <Empty title={'No ' + ENQ_LABEL[enqTab].toLowerCase() + ' enquiries'} sub="Enquiries from roam-in-heels.com land here." />;
@@ -650,6 +698,19 @@ export default function ActionScreen() {
           <Tile icon="check" tint={C.navy} title="To-dos" n={tasks.open.length} onPress={() => setPage('act')}
             line={tasks.open.length ? (tasks.due[0] || tasks.open[0]).name : 'Nothing open'}
             alert={tasks.due.length ? { t: tasks.due.length + ' due now', tone: 'warn' } : null} />
+          {/* Counts flats cleaned, not flats outstanding: "4 / 4" is the
+              reading someone wants at a glance, and the alert line carries
+              the exceptions. Shown to anyone who may see a round at all. */}
+          {canSeeClean ? (
+            <Tile icon="spray" tint={C.green} title="Cleaning"
+              n={clean.units.length - notDone} of={clean.units.length}
+              onPress={() => setPage('clean')} disabled={!clean.units.length}
+              line={!clean.units.length ? 'No units'
+                : notDone ? notDone + ' not done yet'
+                : 'Every flat done'}
+              alert={outAll ? { t: outAll + ' item' + (outAll === 1 ? '' : 's') + ' out of stock', tone: 'bad' }
+                : shortAll.length ? { t: shortAll.length + ' to restock', tone: 'warn' } : null} />
+          ) : null}
         </View>
       </ScrollView>
       {manage ? (
@@ -753,6 +814,10 @@ const ICON: Record<string, string[]> = {
   mail: ['M3 6h18v12H3z', 'M3 7l9 6 9-6'],
   box: ['M3 8l9-5 9 5v8l-9 5-9-5z', 'M3 8l9 5 9-5', 'M12 13v8'],
   check: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4 6l1 1 2-2', 'M4 12l1 1 2-2', 'M4 18l1 1 2-2'],
+  /* Cleaning: a spray bottle, matching the studio's own tile mark. */
+  spray: ['M9 9h5a2 2 0 0 1 2 2v8a1.6 1.6 0 0 1-1.6 1.6h-5.8A1.6 1.6 0 0 1 7 19v-8a2 2 0 0 1 2-2z',
+          'M10 9V6.2c0-.6.5-1.1 1.1-1.1h1.8c.6 0 1.1.5 1.1 1.1V9', 'M14 6.5h3l2-2',
+          'M20.5 8.5h.01', 'M18.5 11h.01'],
 };
 function TileIcon({ k, tint }: { k: string; tint: string }) {
   return (
@@ -1118,6 +1183,49 @@ function LowRow({ i, onAdd }: { i: LowItem; onAdd: () => void }) {
   );
 }
 
+/* Not done, then part done, then done but short, then clear. The order is the
+   page's whole argument: what still needs chasing, first. */
+const rank = (u: CleanUnit) =>
+  u.status === 'none' ? 0 : u.status === 'open' ? 1 : u.short.length ? 2 : 3;
+
+const CLEAN_STATE: Record<CleanUnit['status'], string> = {
+  none: 'Not started', open: 'In progress', submitted: 'Done', approved: 'Approved', rework: 'Sent back',
+};
+
+function CleanRow({ u }: { u: CleanUnit }) {
+  const p = u.need ? Math.max(0, Math.min(1, u.done / u.need)) : 0;
+  const late = u.status === 'none';
+  const part = u.status === 'open';
+  const tint = late ? C.red : part ? C.amber : C.green;
+  return (
+    <View style={st.row}>
+      <View style={st.rowHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.rowName} numberOfLines={1}>{unitNo(u.property) || u.property}</Text>
+          <Text style={st.rowMeta} numberOfLines={1}>
+            {[CLEAN_STATE[u.status], u.by, u.answered ? '' : 'stock not checked'].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        <Text style={[st.count, late && st.countBad]}>{u.done} / {u.need}</Text>
+      </View>
+      <View style={st.bar}><View style={[st.barFill, { width: `${Math.round(p * 100)}%` as `${number}%`, backgroundColor: tint }]} /></View>
+      {u.short.length ? (
+        <View style={st.shortWrap}>
+          {u.short.map((x) => (
+            <View key={x.key} style={[st.shortTag, x.state === 'out' && st.shortOut]}>
+              <Text style={[st.shortT, x.state === 'out' && { color: '#fff' }]}>
+                {x.label} · {x.state === 'out' ? 'out' : 'low'}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={st.note}>{u.answered ? 'Nothing to restock' : 'The caretaker has not answered the stock list yet'}</Text>
+      )}
+    </View>
+  );
+}
+
 function EnquiryRow({ e, manage, onStatus }: { e: EnquiryItem; manage: boolean; onStatus: (s: EnquiryStatus) => void }) {
   const digits = e.mobile.replace(/[^0-9+]/g, '');
   const received = (() => {
@@ -1158,6 +1266,10 @@ function EnquiryRow({ e, manage, onStatus }: { e: EnquiryItem; manage: boolean; 
 }
 
 const st = StyleSheet.create({
+  shortWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  shortTag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: C.amberbg },
+  shortOut: { backgroundColor: C.red },
+  shortT: { fontSize: 12, color: C.bark, fontFamily: F.bold },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48.4%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(90,58,20,0.10)', padding: 13 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },

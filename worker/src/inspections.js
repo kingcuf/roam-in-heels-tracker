@@ -239,6 +239,68 @@ export async function getInspection(env, me, id) {
   };
 }
 
+/* ─────────────── today, across every unit ───────────────
+   What Operations needs in one call: for each unit this person may see, has
+   today's clean happened, how far through it is, and what the caretaker said
+   is running out. Built for the Action tab's tile, which cannot afford a
+   request per flat.
+
+   A unit with no round today is reported as `none` rather than left out — the
+   flat nobody has been to is the one worth seeing. */
+export async function cleaningToday(env, me, p) {
+  const day = ISO_D.test(String(p && p.date || '')) ? p.date : todayIST();
+  const [props, rounds, areas] = await Promise.all([
+    env.DB.prepare("SELECT name FROM properties WHERE status != 'Archived' ORDER BY sort, rowid").all(),
+    env.DB.prepare(
+      `SELECT id, property, status, submitted_at, submitted_by, started_by, stock_checked_at
+         FROM inspections WHERE stage = 'daily' AND due_date = ?`).bind(day).all(),
+    env.DB.prepare(
+      `SELECT property, area_key FROM inspection_areas
+        WHERE removed_at = '' AND stage = 'daily' AND required = 1`).all(),
+  ]);
+
+  const mine = (props.results || []).map((x) => x.name).filter((n) => me.inScope(n));
+  const byProp = new Map();
+  for (const r of rounds.results || []) if (me.inScope(r.property)) byProp.set(r.property, r);
+
+  const ids = [...byProp.values()].map((r) => r.id);
+  const shots = new Map(), shorts = new Map();
+  if (ids.length) {
+    const marks = ids.map(() => '?').join(',');
+    const [ph, sk, labels] = await Promise.all([
+      env.DB.prepare(`SELECT inspection_id, area_key FROM inspection_photos WHERE inspection_id IN (${marks})`).bind(...ids).all(),
+      env.DB.prepare(`SELECT inspection_id, item_key, state FROM inspection_stock WHERE inspection_id IN (${marks})`).bind(...ids).all(),
+      env.DB.prepare("SELECT item_key, label FROM inspection_items WHERE removed_at = ''").all(),
+    ]);
+    const name = new Map((labels.results || []).map((x) => [x.item_key, x.label]));
+    for (const x of ph.results || []) {
+      if (!shots.has(x.inspection_id)) shots.set(x.inspection_id, new Set());
+      shots.get(x.inspection_id).add(x.area_key);
+    }
+    for (const x of sk.results || []) {
+      if (!shorts.has(x.inspection_id)) shorts.set(x.inspection_id, []);
+      shorts.get(x.inspection_id).push({ key: x.item_key, label: name.get(x.item_key) || x.item_key, state: x.state });
+    }
+  }
+
+  const units = mine.map((property) => {
+    const need = (areas.results || [])
+      .filter((a) => !a.property || a.property === property).map((a) => a.area_key);
+    const r = byProp.get(property);
+    if (!r) return { property, status: 'none', done: 0, need: need.length, by: '', at: '', answered: false, short: [] };
+    const got = shots.get(r.id) || new Set();
+    return {
+      property, id: r.id, status: r.status,
+      done: need.filter((k) => got.has(k)).length, need: need.length,
+      by: r.submitted_by || r.started_by || '', at: r.submitted_at || '',
+      answered: !!r.stock_checked_at,
+      short: (shorts.get(r.id) || []).sort((a, b) => (a.state === b.state ? 0 : a.state === 'out' ? -1 : 1)),
+    };
+  });
+
+  return { ok: true, date: day, units };
+}
+
 /* ─────────────── the inventory check ───────────────
    One call for the whole answer, not one per item. The caretaker's screen
    lets them tap through the list and hand in the result once, and the common

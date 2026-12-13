@@ -20,6 +20,7 @@ const userQs = () => (API_USER ? '&user=' + encodeURIComponent(API_USER) : '');
 
 type Args = {
   pin: string;
+  date?: string;
   want?: string;
   basis?: string;
   property?: string;
@@ -319,6 +320,17 @@ export const api = {
       photos: { id: number; area: string; attachmentId: number; uploadedAt: string; uploadedBy: string }[];
       stock: { key: string; state: 'low' | 'out'; note: string }[];
       stockCheckedAt: string; stockCheckedBy: string;
+    }>,
+  /* Every unit's day in one call, for Operations → Action. The server scopes
+     it, so a Host gets their own flats and nobody else's. */
+  cleaningToday: (pin: string, date?: string) =>
+    call('cleaningToday', { pin, date }) as Promise<{
+      ok: boolean; date: string;
+      units: {
+        property: string; id?: number; status: 'none' | 'open' | 'submitted' | 'approved' | 'rework';
+        done: number; need: number; by: string; at: string; answered: boolean;
+        short: { key: string; label: string; state: 'low' | 'out' }[];
+      }[];
     }>,
   inspections: (pin: string, d: { property?: string; from?: string; to?: string; status?: string }) =>
     call('inspections', { pin, ...d }) as Promise<{ ok: boolean; rounds: any[] }>,

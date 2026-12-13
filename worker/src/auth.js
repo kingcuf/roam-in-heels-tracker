@@ -98,8 +98,10 @@ export const ACTION_RIGHTS = {
   idStatus: 'ids.view', idDocs: 'ids.view', listAttachments: 'ids.view',
   /* Inspections — the housekeeping round before a stay (src/inspections.js). */
   inspections: 'inspection.view', inspection: 'inspection.view', inspectionSetup: 'inspection.view',
+  cleaningToday: 'inspection.view',
   openInspection: 'inspection.upload', uploadInspectionPhoto: 'inspection.upload',
   deleteInspectionPhoto: 'inspection.upload', submitInspection: 'inspection.upload',
+  saveInspectionStock: 'inspection.upload',
   reviewInspection: 'inspection.review', scoreInspectionPhoto: 'inspection.review',
   saveInspectionArea: 'inspection.manage', removeInspectionArea: 'inspection.manage',
   deleteInspection: 'inspection.manage', inspectionAiTarget: 'inspection.review',

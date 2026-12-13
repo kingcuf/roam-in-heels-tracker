@@ -224,9 +224,11 @@ export default function CaretakerScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* The one bar that stays: which flat, how far along, and the way back.
-          It never scrolls away — a caretaker who looks up mid-round should not
-          have to scroll to find out where they are. */}
+      <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
+      {/* Which flat, how far along, and the way back. It scrolls with the
+          round rather than sitting over it: on a phone the round is already
+          three screens tall, and a bar pinned to the top of a screen that is
+          nothing but photographs costs a step you could have been looking at. */}
       <View style={st.bar}>
         <Pressable onPress={leaveUnit} style={st.back} hitSlop={10} accessibilityLabel="Choose another flat">
           <Text style={st.backT}>‹</Text>
@@ -243,7 +245,6 @@ export default function CaretakerScreen() {
         <View style={[st.fill, { width: `${need.length ? (done / need.length) * 100 : 0}%` }]} />
       </View>
 
-      <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
         {sent ? (
           <View style={st.sent}>
             <Text style={st.sentTick}>✓</Text>
@@ -457,10 +458,7 @@ const st = StyleSheet.create({
   unitBusy: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,22,28,0.45)' },
 
   /* the bar */
-  bar: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 14, paddingTop: 10, paddingBottom: 8,
-  },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2, paddingBottom: 10 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   backT: { fontSize: 28, color: C.ink, fontFamily: F.xbold, marginTop: -4 },
   barUnit: { fontSize: 24, color: C.ink, fontFamily: F.xbold, letterSpacing: -0.6 },
@@ -468,7 +466,7 @@ const st = StyleSheet.create({
   count: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: '#fff' },
   countN: { fontSize: 18, color: C.ink, fontFamily: F.xbold },
   countOf: { fontSize: 14, color: C.muted, fontFamily: F.bold },
-  track: { height: 7, marginHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden' },
+  track: { height: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', marginBottom: 6 },
   fill: { height: 7, borderRadius: 999, backgroundColor: C.green },
 
   /* a step */
