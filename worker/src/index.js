@@ -31,6 +31,7 @@ import { inspectionSetup, listInspections, getInspection, saveInspectionArea, re
          reviewInspection, scoreInspectionPhoto, deleteInspection, aiTarget,
          saveInspectionStock, cleaningToday } from './inspections.js';
 import { stayReadyPage } from './stayready.js';
+import { intakeResendEmail } from './bookingmail.js';
 import { clientIp, throttleCheck, recordFail, clearFails } from './throttle.js';
 import { uploadAvatar, deleteAvatar, getAvatar, avatarAt, avatarMap } from './avatars.js';
 import { idStatus, idDocs, listAttachments, uploadAttachment, getAttachment, deleteAttachment, sweepExpiredIds, AttachError, deleteBookingAttachments, copyGuestIds, messageImages, uploadMessageImage, deleteMessageImage } from './attachments.js';
@@ -213,6 +214,30 @@ const worker = {
         const key = request.headers.get('X-Enquiry-Key') || '';
         if (!env.ENQUIRY_KEY || key !== env.ENQUIRY_KEY) bad('Not allowed');
         return reply(p, await submitEnquiry(env, await request.json()));
+      }
+
+      /* Booking intake from forwarded OTA email. Resend calls this with an
+         `email.received` webhook carrying only an id; bookingmail.js fetches
+         the body from Resend and turns an Airbnb confirmation into a booking.
+         Pre-auth like submitEnquiry — there is no user behind it — and gated
+         by MAIL_HOOK_KEY on the query string, because a webhook sender cannot
+         set a custom header. The id is the only thing taken from the caller:
+         the content is re-fetched from Resend, so a forged call can at worst
+         make us re-read a mail we already hold. */
+      if (p.action === 'mailHook') {
+        if (request.method !== 'POST') bad('POST only');
+        if (!env.MAIL_HOOK_KEY || p.k !== env.MAIL_HOOK_KEY) bad('Not allowed');
+        if (!env.RESEND_API_KEY) bad('RESEND_API_KEY is not set');
+        const body = await request.json().catch(() => ({}));
+        /* Resend sends { type, data: { email_id, ... } }. */
+        const id = (body && body.data && (body.data.email_id || body.data.id)) || body.email_id || p.id;
+        if (body.type && body.type !== 'email.received') return reply(p, { ok: true, skipped: body.type });
+        if (!id) bad('No email id in the webhook');
+        const out = await intakeResendEmail(env, String(id), addBooking);
+        console.log(JSON.stringify({ t: 'mail_intake', id, ...out }));
+        /* Always 200: a non-2xx makes Resend retry, and a mail we chose to
+           ignore is not a failure worth retrying. */
+        return reply(p, { ok: true, ...out });
       }
 
       /* The Stay Ready web app — the page a caretaker opens on their phone.
