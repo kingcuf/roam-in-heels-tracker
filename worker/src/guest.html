@@ -13,6 +13,7 @@
 <style>
 /* Hallmark v2.0.0 · theme: Porcelain & Gold (by request, from mobile/src/theme.ts) · genre: editorial · shape: Stage · job: read my stay · signature: the arrival card · deal: named */
 /* critique: the risk in a guidebook page is a run of equal grey cards; this one answers it by giving the arrival card the whole first screen at display scale and letting every fact below it sit on the porcelain field with hairlines instead of boxes, so only the things a guest taps — Wi-Fi, map, door code — carry a surface. */
+/* waive: 67 (tracked capitals in a label) — CHECK-IN and CHECK-OUT on the stay card are the owner's own call, from the booking card in their dashboard, which they showed me and preferred to a plain row list. Their product's language beats the house default; the rest of the page keeps sentence-case labels. */
 /* waive: 7b (pure #fff surfaces) — --card is the app's own token (mobile/src/theme.ts), shared by every panel in the dashboard and the native apps; warming it on this page alone would make the guest's page disagree with the product it belongs to, and the warmth here comes from the porcelain field the white sits on. */
 /* waive: 62 (content visible with scripting off) — the page is one booking's private data, fetched only after the guest signs in; with scripting off there is nothing it could honestly show, so <noscript> says so in a sentence instead of rendering an empty shell. */
 
@@ -45,6 +46,8 @@
   --scrim-foot: rgba(17, 17, 20, 0.92);
   --on-shot:    rgba(247, 246, 242, 0.78);
   --on-shot-2:  rgba(247, 246, 242, 0.72);
+  --glass-chip: rgba(247, 246, 242, 0.88);
+  --pin-shadow: rgba(17, 17, 20, 0.35);
   --veil:       rgba(17, 17, 20, 0.94);
   --on-veil:    rgba(247, 246, 242, 0.70);
 
@@ -261,6 +264,69 @@ h2{ font-size: var(--step-2); margin-bottom: 16px; }
 footer{ padding-block: 32px 44px; color: var(--muted); font-size: var(--step--1); border-top: 1px solid var(--hair); }
 footer b{ color: var(--muted); font-weight: 600; }
 
+/* ── The stay card ──
+   A boarding pass for a home: who it is for, and the two moments that matter,
+   with the nights between them. Chosen over a list of rows because a guest
+   checks one thing on this page more than any other — when do I get in. */
+.stay-card{ background: var(--card); border: 1px solid var(--hair); border-radius: var(--radius-1); padding: 20px; }
+.who{ display: flex; align-items: center; gap: 16px; }
+.who .ava{
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--bone); color: var(--gold-deep);
+  display: grid; place-items: center; font-size: var(--step-2); font-weight: 800;
+}
+.who .nm{ font-size: var(--step-2); font-weight: 800; letter-spacing: -0.02em; overflow-wrap: break-word; min-width: 0; }
+.who .sub{ color: var(--muted); font-size: var(--step--1); margin-top: 2px; }
+
+.ends{
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px; align-items: center;
+  margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--hair-soft);
+}
+.end .cap{ font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--gold-deep); }
+.end.out{ text-align: right; }
+.end.out .cap{ color: var(--muted); }
+.end .d{ font-size: var(--step-2); font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
+.end .t{ font-size: var(--step--1); color: var(--muted); margin-top: 2px; }
+.nights{
+  flex: none; background: var(--bone); border-radius: 14px; padding: 12px 16px; text-align: center;
+}
+.nights b{ display: block; font-size: var(--step-1); font-weight: 800; line-height: 1; }
+.nights span{ display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ── Map preview ──
+   Four OpenStreetMap tiles around the flat, tapped through to the host's own
+   map link. A picture of the neighbourhood answers "where am I going" faster
+   than an address does, and it costs no API key. */
+.map{
+  display: block; position: relative; margin-top: 16px;
+  border-radius: var(--radius-2); overflow: hidden; border: 1px solid var(--hair);
+  background: var(--bone); aspect-ratio: 16 / 10;
+}
+.map .tiles{
+  position: absolute; left: 50%; top: 50%; width: 768px; height: 768px;
+  display: grid; grid-template-columns: repeat(3, 256px); grid-template-rows: repeat(3, 256px);
+}
+.map .tiles img{ width: 256px; height: 256px; display: block; }
+.map .pin{
+  position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px;
+  border-radius: 50%; background: var(--gold); border: 3px solid var(--porcelain);
+  box-shadow: 0 2px 8px var(--pin-shadow);
+}
+.map .by{
+  position: absolute; right: 0; bottom: 0; font-size: 10px; color: var(--muted);
+  background: var(--glass-chip); padding: 4px 8px; border-top-left-radius: 8px;
+}
+
+/* ── Nearby ── */
+.near-grid{ display: grid; gap: 12px; }
+.near{ display: flex; gap: 16px; align-items: flex-start; padding-block: 12px; border-bottom: 1px solid var(--hair-soft); }
+.near:last-child{ border-bottom: none; }
+.near .ico{ flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--bone); display: grid; place-items: center; }
+.near .ico svg{ width: 19px; height: 19px; stroke: var(--gold-deep); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.near .nm{ font-weight: 700; overflow-wrap: break-word; min-width: 0; }
+.near .kind{ font-size: var(--step--1); color: var(--muted); margin-top: 2px; }
+
 @media (min-width: 40rem){
   :root{ --measure: 46rem; --pad: 32px; }
   .strip{ grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; margin-inline: 0; padding-inline: 0; }
@@ -322,18 +388,19 @@ footer b{ color: var(--muted); font-weight: 600; }
   <main>
     <section id="secStay" class="wrap">
       <h2>Your stay</h2>
+      <div class="stay-card" id="stayCard"></div>
       <dl class="rows" id="stayRows"></dl>
+    </section>
+
+    <section id="secWhere" class="wrap hidden">
+      <h2>Location</h2>
+      <div id="wherePanels"></div>
     </section>
 
     <section id="secWifi" class="wrap hidden">
       <h2>Wi-Fi</h2>
       <div class="panel" id="wifiPanel"></div>
       <p class="note">Tap either line to copy it.</p>
-    </section>
-
-    <section id="secWhere" class="wrap hidden">
-      <h2>Getting there</h2>
-      <div id="wherePanels"></div>
     </section>
 
     <section id="secFlat" class="wrap hidden">
@@ -348,7 +415,7 @@ footer b{ color: var(--muted); font-weight: 600; }
 
     <section id="secNear" class="wrap hidden">
       <h2>Nearby</h2>
-      <p class="prose" id="near"></p>
+      <div class="near-grid" id="near"></div>
     </section>
 
     <footer class="wrap">
@@ -406,10 +473,16 @@ footer b{ color: var(--muted); font-weight: 600; }
         if (remember) { try { sessionStorage.setItem(KEY, JSON.stringify({ n: n, m: m })); } catch (x) {} }
         render(d);
       })
-      .catch(function () {
+      .catch(function (e) {
+        /* render() runs inside this chain, so a bug in it would otherwise be
+           reported to the guest as "no connection" and hidden from the
+           console. Say which it was, and never blame the network for a fault
+           that is ours. */
+        if (window.console && console.error) console.error('stay page:', e);
+        if (!$('stay').classList.contains('hidden')) return;
         go.disabled = false;
         text(go, 'Open my stay');
-        text(err, 'No connection. Please try again.');
+        text(err, 'Something went wrong on our side. Please tell your host.');
       });
   }
 
@@ -441,12 +514,12 @@ footer b{ color: var(--muted); font-weight: 600; }
     }
 
     countdown(d.stay);
-    stayRows(d, unitLabel);
+    stayCard(d, unitLabel);
+    place(d);
     wifi(d.facts);
-    where(d.facts);
     flat(d.photos, unitLabel);
     prose('secRules', 'rules', d.facts.house_rules);
-    prose('secNear', 'near', [d.facts.nearby, d.facts.landmark].filter(Boolean).join('\n'));
+    nearby(d.facts);
 
     $('jump').addEventListener('click', function () {
       $('secStay').scrollIntoView({ behavior: motionOk() ? 'smooth' : 'auto', block: 'start' });
@@ -484,25 +557,64 @@ footer b{ color: var(--muted); font-weight: 600; }
     return Math.round((Date.parse(toIso + 'T00:00:00Z') - Date.parse(fromIso + 'T00:00:00Z')) / 86400000);
   }
 
-  /* ── Your stay ── */
-  function stayRows(d, unitLabel) {
-    var s = d.stay, rows = [];
-    if (s.inDate)  rows.push(['Check-in',  longDate(s.inDate),  s.inTime  ? 'from ' + s.inTime : '']);
-    if (s.outDate) rows.push(['Check-out', longDate(s.outDate), s.outTime ? 'by ' + s.outTime : '']);
-    if (s.nights !== null) rows.push(['Nights', s.nights === 0 ? 'Day use' : String(s.nights), '']);
-    rows.push(['Your flat', unitLabel, d.unit.type || '']);
-    var who = d.guest.lead + (d.guest.co ? ' and ' + d.guest.co : '');
-    rows.push([d.guest.co ? 'Guests' : 'Guest', who, d.guest.guests ? d.guest.guests + ' staying' : '']);
+  /* ── Your stay ──
+     The card carries the guest and the two ends of the stay; the rows under it
+     carry the flat. Two shapes because they answer different questions, and a
+     guest checking their check-in time should not have to read past the rent. */
+  function stayCard(d, unitLabel) {
+    var s = d.stay, c = $('stayCard');
 
+    var who = el('div', 'who');
+    var ava = el('div', 'ava'); text(ava, (d.guest.first || '?').charAt(0).toUpperCase());
+    var box = el('div'); box.style.minWidth = '0';
+    var nm = el('div', 'nm'); text(nm, d.guest.lead || d.guest.first);
+    var sub = el('div', 'sub');
+    var bits = [];
+    if (d.guest.guests) bits.push(d.guest.guests + (d.guest.guests === 1 ? ' guest' : ' guests'));
+    if (d.ref) bits.push('#' + d.ref);
+    text(sub, bits.join(' \u00b7 '));
+    box.appendChild(nm); if (bits.length) box.appendChild(sub);
+    who.appendChild(ava); who.appendChild(box);
+    c.appendChild(who);
+
+    if (s.inDate || s.outDate) {
+      var ends = el('div', 'ends');
+      ends.appendChild(endCol('Check-in', s.inDate, s.inTime, false));
+      var n = el('div', 'nights');
+      var b = document.createElement('b');
+      text(b, s.nights === null ? '\u2013' : String(s.nights));
+      var sp = document.createElement('span');
+      text(sp, s.nights === 0 ? 'day use' : s.nights === 1 ? 'night' : 'nights');
+      n.appendChild(b); n.appendChild(sp);
+      ends.appendChild(n);
+      ends.appendChild(endCol('Check-out', s.outDate, s.outTime, true));
+      c.appendChild(ends);
+    }
+
+    var rows = [];
+    rows.push(['Your flat', unitLabel, d.unit.type || '']);
+    if (d.guest.co) rows.push(['With you', d.guest.co, '']);
     var dl = $('stayRows');
     rows.forEach(function (r) {
-      var row = document.createElement('div'); row.className = 'row';
+      var row = el('div', 'row');
       var dt = document.createElement('dt'); text(dt, r[0]);
       var dd = document.createElement('dd'); text(dd, r[1]);
       if (r[2]) { var sm = document.createElement('small'); text(sm, r[2]); dd.appendChild(sm); }
       row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
     });
   }
+
+  function endCol(label, date, time, right) {
+    var w = el('div', 'end' + (right ? ' out' : ''));
+    var cap = el('div', 'cap'); text(cap, label.toUpperCase());
+    var dd = el('div', 'd'); text(dd, date ? date.day + ' ' + date.month.slice(0, 3) : 'Not set');
+    var tt = el('div', 't');
+    text(tt, date ? date.weekday.slice(0, 3) + (time ? ' \u00b7 ' + time : '') : '');
+    w.appendChild(cap); w.appendChild(dd); if (date) w.appendChild(tt);
+    return w;
+  }
+
+  function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
   function longDate(p) { return p.weekday + ' ' + p.day + ' ' + p.month; }
 
@@ -542,9 +654,14 @@ footer b{ color: var(--muted); font-weight: 600; }
     done(false);
   }
 
-  /* ── Getting there ── */
-  function where(f) {
-    var host = $('wherePanels'), any = false;
+  /* ── Location ──
+     The map first, because a picture of the neighbourhood answers "where am I
+     going" before an address does; then the address, parking and the door. */
+  function place(d) {
+    var f = d.facts, host = $('wherePanels'), any = false;
+
+    if (d.coords) { host.appendChild(mapCard(d.coords, f.map_link)); any = true; }
+
     if (f.address) {
       var p = panel('Address', f.address);
       if (f.map_link) {
@@ -555,13 +672,14 @@ footer b{ color: var(--muted); font-weight: 600; }
       }
       host.appendChild(p); any = true;
     }
+    if (f.landmark) { host.appendChild(panel('Landmark', f.landmark)); any = true; }
     if (f.parking) { host.appendChild(panel('Parking', f.parking)); any = true; }
     if (f.entry) {
-      var e = document.createElement('div'); e.className = 'panel';
-      var k = document.createElement('p'); k.className = 'k'; k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)';
+      var e = el('div', 'panel');
+      var k = el('p'); k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)';
       text(k, 'Getting in');
-      var body = document.createElement('p'); body.className = 'prose code hidden'; text(body, f.entry);
-      var btn = document.createElement('button'); btn.className = 'reveal'; btn.type = 'button'; text(btn, 'Show entry details');
+      var body = el('p', 'prose code hidden'); text(body, f.entry);
+      var btn = el('button', 'reveal'); btn.type = 'button'; text(btn, 'Show entry details');
       btn.style.marginTop = '10px';
       btn.addEventListener('click', function () { show(body); btn.remove(); });
       e.appendChild(k); e.appendChild(body); e.appendChild(btn);
@@ -570,41 +688,89 @@ footer b{ color: var(--muted); font-weight: 600; }
     if (any) show($('secWhere'));
   }
 
+  /* One labelled block of text: the address, the parking, the landmark. */
   function panel(label, value) {
-    var p = document.createElement('div'); p.className = 'panel';
-    var k = document.createElement('p'); k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)'; text(k, label);
-    var v = document.createElement('p'); v.className = 'prose'; v.style.marginTop = '4px'; text(v, value);
+    var p = el('div', 'panel');
+    var k = el('p'); k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)'; text(k, label);
+    var v = el('p', 'prose'); v.style.marginTop = '4px'; text(v, value);
     p.appendChild(k); p.appendChild(v);
     return p;
   }
 
-  /* ── The flat, and the viewer ── */
+  /* Four OpenStreetMap tiles around the flat. Slippy-map maths: the world at
+     zoom z is 2^z tiles square, so the flat's tile is found from its latitude
+     and longitude, and the three neighbours towards the centre are placed
+     around it. No API key, no script from anyone else, one <a> to the host's
+     own map link for directions. */
+  function mapCard(c, href) {
+    var Z = 15, SIZE = 256, lat = c[0], lng = c[1];
+    var n = Math.pow(2, Z);
+    /* Slippy-map maths: the world at zoom z is 2^z tiles square. */
+    var xf = (lng + 180) / 360 * n;
+    var latRad = lat * Math.PI / 180;
+    var yf = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+    var x0 = Math.floor(xf), y0 = Math.floor(yf);
+
+    var a = document.createElement(href ? 'a' : 'div');
+    a.className = 'map';
+    if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+
+    /* A 3x3 block starting one tile up and left of the flat's own tile, then
+       shifted by the flat's offset inside that block, so the pin at the
+       container's centre sits exactly on the coordinates rather than merely
+       near them. */
+    var tiles = el('div', 'tiles');
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        var tx = x0 + dx, ty = y0 + dy;
+        var im = new Image();
+        im.loading = 'lazy'; im.decoding = 'async'; im.alt = '';
+        /* Off the top or bottom of the world there is no tile; the gap simply
+           stays the card's background rather than a broken image. */
+        if (ty >= 0 && ty < n) im.src = 'https://tile.openstreetmap.org/' + Z + '/' + ((tx % n) + n) % n + '/' + ty + '.png';
+        tiles.appendChild(im);
+      }
+    }
+    var px = (xf - (x0 - 1)) * SIZE, py = (yf - (y0 - 1)) * SIZE;
+    tiles.style.transform = 'translate(' + (-px) + 'px, ' + (-py) + 'px)';
+
+    var pin = el('div', 'pin');
+    var by = el('div', 'by'); text(by, '\u00a9 OpenStreetMap');
+    a.appendChild(tiles); a.appendChild(pin); a.appendChild(by);
+    return a;
+  }
+
+  /* ── The flat, and the viewer ──
+     One photograph is the hero's job; the strip starts at two, so a flat with
+     a single picture does not get a gallery of that same picture. */
   function flat(photos, alt) {
     if (!photos || photos.length < 2) return;
     var strip = $('strip');
     photos.forEach(function (src, i) {
-      var b = document.createElement('button'); b.type = 'button';
-      var im = new Image(); im.src = src; im.alt = alt + ', photograph ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
+      var b = el('button'); b.type = 'button';
+      var im = new Image();
+      im.src = src; im.alt = alt + ', photograph ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
       b.appendChild(im);
-      b.addEventListener('click', function () { open(i); });
+      b.addEventListener('click', function () { openAt(i); });
       strip.appendChild(b);
     });
     show($('secFlat'));
 
-    /* The viewer's picture element is built here rather than sitting empty in
-       the markup, so the page never ships one with no source. */
+    /* The viewer's picture is built here rather than sitting empty in the
+       markup, so the page never ships an image element with no source. */
     var viewer = $('viewer'), vOf = $('viewerOf'), at = 0;
     var vImg = new Image();
     vImg.id = 'viewerImg';
     viewer.insertBefore(vImg, vOf);
-    function open(i) {
+
+    function openAt(i) {
       at = i; vImg.src = photos[i]; vImg.alt = alt;
       text(vOf, (i + 1) + ' of ' + photos.length);
       viewer.classList.add('on'); viewer.setAttribute('aria-hidden', 'false');
       $('viewerClose').focus();
     }
     function close() { viewer.classList.remove('on'); viewer.setAttribute('aria-hidden', 'true'); }
-    function step(by) { at = (at + by + photos.length) % photos.length; open(at); }
+    function step(by) { openAt((at + by + photos.length) % photos.length); }
 
     $('viewerClose').addEventListener('click', close);
     viewer.addEventListener('click', function (e) { if (e.target === viewer) close(); });
@@ -622,6 +788,80 @@ footer b{ color: var(--muted); font-weight: 600; }
       if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
       x0 = null;
     }, { passive: true });
+  }
+
+  /* ── Nearby ──
+     The `nearby` fact is written one place per line, as "Category: Name" with
+     an optional ", note". Anything without a category still shows, under a
+     plain pin, so a host who just types a list is never punished for it.
+
+        Metro: Okhla Bird Sanctuary, Magenta Line
+        Mall: DLF Mall of India, Sector 18
+        Hospital: Max Super Speciality, Sector 128
+  */
+  var ICONS = {
+    cafe:    'M4 8h11v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM15 9h2a2 2 0 0 1 0 4h-2M6 2v3M10 2v3',
+    food:    'M5 2v7a2 2 0 0 0 4 0V2M7 9v12M17 2c-1.5 2-2 4-2 7h4c0-3-.5-5-2-7zM17 9v12',
+    bar:     'M4 4h15l-7 8v7M8 21h7M15.5 7.5h-8',
+    shop:    'M4 8h16l-1 12H5zM9 8V5a3 3 0 0 1 6 0v3',
+    hospital:'M12 7v9M7.5 11.5h9M4 4h16v16H4z',
+    cinema:  'M3 5h18v14H3zM7 5v14M17 5v14M3 10h4M17 10h4M3 15h4M17 15h4',
+    park:    'M12 15v6M7 15h10l-5-11z',
+    metro:   'M6 3h12v10a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM9 20l-2 2M15 20l2 2M6 9h12',
+    atm:     'M3 6h18v12H3zM3 10h18M7 15h4',
+    pin:     'M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10a0 0 0 0 0 0 0',
+  };
+  /* The words a host is likely to type, folded onto the icons above. */
+  var KINDS = [
+    [/caf|coffee|bakery|breakfast/i,                 'cafe',     'Cafe'],
+    [/restaurant|food|dhaba|eat|dinner|street/i,     'food',     'Food'],
+    [/liquor|wine|bar|pub|beer|alcohol/i,            'bar',      'Drinks'],
+    [/mall|shop|market|grocer|superm|bazaar|store/i, 'shop',     'Shopping'],
+    [/hospital|clinic|pharm|medic|doctor|chemist/i,  'hospital', 'Health'],
+    [/cinema|movie|theatre|entertain|club|game/i,    'cinema',   'Entertainment'],
+    [/park|garden|walk|lake|zoo/i,                   'park',     'Outdoors'],
+    [/metro|station|airport|bus|transport|taxi/i,    'metro',    'Getting around'],
+    [/atm|bank/i,                                    'atm',      'Money'],
+  ];
+
+  function nearby(f) {
+    /* The landmark is not repeated here: it has its own panel under Location,
+       and a guest reading the same sentence twice assumes one of them is a
+       different place. */
+    var lines = String(f.nearby || '').split('\n')
+      .map(function (l) { return l.trim(); })
+      .filter(Boolean);
+    if (!lines.length) return;
+
+    var host = $('near');
+    lines.forEach(function (line) {
+      var i = line.indexOf(':');
+      var kindWord = i > 0 ? line.slice(0, i).trim() : '';
+      var rest = i > 0 ? line.slice(i + 1).trim() : line;
+      if (!rest) return;
+
+      var icon = 'pin', label = kindWord;
+      for (var k = 0; k < KINDS.length; k++) {
+        if (KINDS[k][0].test(kindWord || rest)) { icon = KINDS[k][1]; if (!label) label = KINDS[k][2]; break; }
+      }
+
+      /* "Name, note" — the note is the quieter half. */
+      var comma = rest.indexOf(',');
+      var name = comma > 0 ? rest.slice(0, comma).trim() : rest;
+      var note = comma > 0 ? rest.slice(comma + 1).trim() : '';
+
+      var row = el('div', 'near');
+      var ico = el('div', 'ico');
+      ico.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[icon] + '"></path></svg>';
+      var body = el('div'); body.style.minWidth = '0';
+      var nm = el('div', 'nm'); text(nm, name);
+      body.appendChild(nm);
+      var tail = [label, note].filter(Boolean).join(' \u00b7 ');
+      if (tail) { var kd = el('div', 'kind'); text(kd, tail); body.appendChild(kd); }
+      row.appendChild(ico); row.appendChild(body);
+      host.appendChild(row);
+    });
+    show($('secNear'));
   }
 
   function prose(sectionId, bodyId, value) {

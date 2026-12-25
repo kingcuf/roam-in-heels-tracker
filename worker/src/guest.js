@@ -39,6 +39,7 @@
 import {
   phoneMatches, nameMatches, dateParts, nightsBetween,
   istToday, entryIsVisible, stayPropertyOf, unitNumberOf, FACTS,
+  DEFAULT_HOUSE_RULES, parseCoords,
 } from './staylogic.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,13 +128,24 @@ export async function guestData(env, p, deps) {
   /* The door code waits for the day. A link sent at booking time should not
      carry a working code for three weeks; by check-in morning the guest is
      travelling and needs it. */
+  /* The flats store the door code under `lockbox_code`; `entry` is the key the
+     message library documents. Accept either, and let an explicit `entry` win
+     where a host has written fuller directions than a bare code. */
+  if (!facts.entry && facts.lockbox_code) facts.entry = facts.lockbox_code;
+  delete facts.lockbox_code;
+
   const today = istToday();
   const entryVisible = entryIsVisible(b.checkin_date, today);
   if (!entryVisible) delete facts.entry;
 
+  /* Every flat is let on the same rules unless it carries its own. Sending a
+     guest a stay page with no rules on it at all is the worse default. */
+  if (!facts.house_rules) facts.house_rules = DEFAULT_HOUSE_RULES.join('\n');
+
   const first = String(b.lead_guest || '').trim().split(/\s+/)[0] || 'Guest';
   const data = {
     ok: true,
+    ref: String(b.booking_id || '').trim(),
     guest: {
       first,
       lead: String(b.lead_guest || '').trim(),
@@ -155,6 +167,7 @@ export async function guestData(env, p, deps) {
       today,
     },
     facts,
+    coords: parseCoords(facts.coords),
     entryVisible,
     photos: photos.map((id) => `?action=stayImg&b=${row}&t=${encodeURIComponent(String(p.t))}&id=${id}`),
   };
@@ -209,7 +222,10 @@ export function guestPage() {
       'Cache-Control': 'no-cache',
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' data: blob:; " +
+        /* tile.openstreetmap.org serves the map preview's four tiles. Images
+           only: no script, no frame, and the map is a plain <a> to the host's
+           own map link, so nothing on this page is driven by another origin. */
+        "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
         "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
       'Referrer-Policy': 'no-referrer',

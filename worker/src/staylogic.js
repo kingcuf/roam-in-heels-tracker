@@ -86,4 +86,33 @@ export const unitNumberOf = (name) => (String(name || '').match(/\d{3,4}/) || [S
    the flat is ignored rather than dumped on the guest; `nearby` is read if
    present and simply absent until someone fills it in (property_facts is
    free-form key/value, so no migration adds it). */
-export const FACTS = ['address', 'map_link', 'landmark', 'nearby', 'wifi_name', 'wifi_password', 'parking', 'entry', 'house_rules'];
+export const FACTS = [
+  'address', 'map_link', 'landmark', 'nearby', 'coords',
+  'wifi_name', 'wifi_password', 'parking', 'entry', 'lockbox_code', 'house_rules',
+];
+
+/* The house rules every flat is let on. A flat may override them with its own
+   `house_rules` fact; these are what a guest sees when it has none, so that the
+   section is never silently missing from a stay page.
+ *
+ * Edit this list to change the rules for every flat at once. They are stated
+ * as the booking terms already imply — nothing here is a new restriction. */
+export const DEFAULT_HOUSE_RULES = [
+  'No smoking anywhere inside the flat, including the balcony.',
+  'No parties, events or loud music.',
+  'Quiet hours between 10 PM and 7 AM, out of respect for the neighbours.',
+  'Only the guests named on the booking may stay overnight.',
+  'Every guest needs a valid photo ID at check-in, as the law requires.',
+  'Please treat the flat as your own and tell us at once if something breaks.',
+];
+
+/* 'lat,lng' -> [lat, lng], for the map preview. Anything that is not a pair of
+   real coordinates is absent rather than a map of the sea off West Africa. */
+export function parseCoords(s) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(s || ''));
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+  if (!(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180)) return null;
+  if (lat === 0 && lng === 0) return null;
+  return [lat, lng];
+}
