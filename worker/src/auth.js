@@ -110,6 +110,10 @@ export const ACTION_RIGHTS = {
   logs: 'logs.read',
   invData: 'inventory.view',
   idStatus: 'ids.view', idDocs: 'ids.view', listAttachments: 'ids.view',
+  /* The guest's own stay link (src/guest.js). Reading the book already shows
+     the guest's name and number — the two things the link asks the guest for
+     — so this grants no reach that logs.read did not. */
+  stayLink: 'logs.read',
   /* Inspections — the housekeeping round before a stay (src/inspections.js). */
   inspections: 'inspection.view', inspection: 'inspection.view', inspectionSetup: 'inspection.view',
   cleaningToday: 'inspection.view',

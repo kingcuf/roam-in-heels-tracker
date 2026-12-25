@@ -371,6 +371,10 @@ export const api = {
   addHostPayment: (pin: string, d: { hostId: number; amount: number; direction: 'paid' | 'received'; date: string; mode: string; note: string }) =>
     call('addHostPayment', { pin, payload: d }),
   removeHostPayment: (pin: string, id: number) => call('removeHostPayment', { pin, payload: { id } }),
+  /* The guest's own stay page. The link carries an HMAC token the Worker mints
+     from a secret, so it is fetched rather than built here. */
+  stayLink: (pin: string, row: number) =>
+    call('stayLink', { pin, row }) as Promise<{ ok: boolean; url: string }>,
   /* Returning guest: copy ID documents from a past booking (pairs: [fromSlot, toSlot]). */
   copyGuestIds: (pin: string, toRow: number, from: number, pairs: [string, string][]) =>
     call('copyGuestIds', { pin, row: toRow, payload: { from, pairs } }) as Promise<{ ok: boolean; copied: number; message: string }>,

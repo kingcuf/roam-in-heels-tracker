@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#111114">
+<meta name="description" content="Your stay with Roam in Heels: your flat, when you arrive and leave, the Wi-Fi, how to get in, parking and the house rules.">
+<title>Your stay at Roam in Heels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Hallmark v2.0.0 · theme: Porcelain & Gold (by request, from mobile/src/theme.ts) · genre: editorial · shape: Stage · job: read my stay · signature: the arrival card · deal: named */
+/* critique: the risk in a guidebook page is a run of equal grey cards; this one answers it by giving the arrival card the whole first screen at display scale and letting every fact below it sit on the porcelain field with hairlines instead of boxes, so only the things a guest taps — Wi-Fi, map, door code — carry a surface. */
+/* waive: 7b (pure #fff surfaces) — --card is the app's own token (mobile/src/theme.ts), shared by every panel in the dashboard and the native apps; warming it on this page alone would make the guest's page disagree with the product it belongs to, and the warmth here comes from the porcelain field the white sits on. */
+/* waive: 62 (content visible with scripting off) — the page is one booking's private data, fetched only after the guest signs in; with scripting off there is nothing it could honestly show, so <noscript> says so in a sentence instead of rendering an empty shell. */
+
+:root{
+  color-scheme: light;
+
+  /* Porcelain & Gold — the app's own tokens (mobile/src/theme.ts) */
+  --ink:        #16161A;
+  --ink-strong: #111114;
+  --gold:       #B98036;
+  --gold-deep:  #9A6A2B;
+  --gold-light: #E3A857;
+  --porcelain:  #F7F6F2;
+  --card:       #FFFFFF;
+  --hair:       #E9E6DE;
+  --hair-soft:  #F0EEE7;
+  --bone:       #F1EFE8;
+  --muted:      #6E6E76;
+  --muted-deep: #5B5B63;   /* the disabled label, kept above 4.5:1 on --bone */
+  --faint:      #9A99A1;
+  --green:      #33735C;
+  --green-bg:   #EEF4F0;
+  --terracotta: #B4574A;   /* theme.ts `red` — the only error colour here */
+  --field-edge: #DCD7CB;   /* the hairline, one step darker, on input hover */
+  --focus-ring: rgba(185, 128, 54, 0.12);
+
+  /* Type set over a photograph, and the scrim that makes it legible. */
+  --scrim-top:  rgba(17, 17, 20, 0.20);
+  --scrim-mid:  rgba(17, 17, 20, 0.60);
+  --scrim-foot: rgba(17, 17, 20, 0.92);
+  --on-shot:    rgba(247, 246, 242, 0.78);
+  --on-shot-2:  rgba(247, 246, 242, 0.72);
+  --veil:       rgba(17, 17, 20, 0.94);
+  --on-veil:    rgba(247, 246, 242, 0.70);
+
+  --face: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --step--1: 0.8125rem;
+  --step-0:  1rem;
+  --step-1:  1.125rem;
+  --step-2:  1.5rem;
+  --step-3:  2rem;
+  --step-4:  clamp(2.5rem, 9vw, 4rem);
+
+  --gap: 16px;
+  --pad: 20px;
+  --measure: 34rem;
+  --radius-1: 18px;
+  --radius-2: 12px;
+  --ease: cubic-bezier(.22,.61,.36,1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { overflow-x: clip; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body{
+  margin: 0;
+  background: var(--porcelain);
+  color: var(--ink);
+  font-family: var(--face);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 800; color: var(--ink-strong); letter-spacing: -0.02em; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+p { margin: 0; }
+
+:where(a, button, input, [tabindex]):focus-visible{
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.wrap{ width: 100%; max-width: var(--measure); margin-inline: auto; padding-inline: var(--pad); }
+
+.hidden{ display: none !important; }
+
+/* ── Sign-in ───────────────────────────────────────────────────────────── */
+
+.gate{ min-height: 100svh; display: grid; align-content: center; justify-items: start; gap: 20px; padding-block: 48px; }
+.mark{ font-size: var(--step--1); font-weight: 600; color: var(--gold-deep); }
+.gate h1{ font-size: var(--step-3); max-width: 15ch; }
+.gate p{ color: var(--muted); max-width: 30ch; }
+
+.form{ display: grid; gap: 12px; width: 100%; max-width: 21rem; margin-top: 4px; }
+.field{ display: grid; gap: 8px; }
+.field label{ font-size: var(--step--1); color: var(--muted); }
+.field input{
+  font: inherit;
+  font-size: var(--step-1);
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-2);
+  padding: 12px 16px;
+  width: 100%;
+  transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+.field input::placeholder{ color: var(--faint); }
+.field input:hover{ border-color: var(--field-edge); }
+.field input:focus{ border-color: var(--gold); box-shadow: 0 0 0 3px var(--focus-ring); outline: none; }
+.field input:focus-visible{ outline: none; }
+
+.btn{
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--step-0);
+  color: var(--porcelain);
+  background: var(--ink-strong);
+  border: 1px solid var(--ink-strong);
+  border-radius: var(--radius-2);
+  padding: 16px 20px;
+  cursor: pointer;
+  transition: transform .14s var(--ease), opacity .14s var(--ease);
+}
+.btn:hover{ opacity: .9; }
+.btn:active{ transform: scale(.96); }
+/* A disabled button still has to be readable: it says "Opening…" while the
+   stay loads, which is the one moment the guest is watching it. */
+.btn[disabled]{ background: var(--bone); border-color: var(--hair); color: var(--muted-deep); cursor: not-allowed; }
+.btn[disabled]:active{ transform: none; }
+
+.err{ font-size: var(--step--1); color: var(--terracotta); min-height: 1.3em; }
+
+/* ── The arrival card ──────────────────────────────────────────────────── */
+
+.stage{ position: relative; min-height: 100svh; display: grid; grid-template-rows: 1fr auto; isolation: isolate; }
+.stage::after{
+  content: '';
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(to bottom, var(--scrim-top) 0%, var(--scrim-mid) 50%, var(--scrim-foot) 100%);
+}
+.shot{ position: absolute; inset: 0; z-index: -2; background: var(--bone); }
+.shot img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.arrival{ align-self: end; padding-block: 28px 36px; color: var(--porcelain); }
+.arrival .mark{ color: var(--gold-light); }
+.arrival h1{ color: var(--porcelain); font-size: var(--step-4); line-height: 1.02; margin-block: 8px 12px; }
+.arrival .where{ color: var(--on-shot); font-size: var(--step-1); }
+
+.count{ margin-top: 24px; display: grid; gap: 4px; }
+.count .num{ font-size: var(--step-3); font-weight: 800; color: var(--porcelain); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.count .cap{ font-size: var(--step--1); color: var(--on-shot-2); }
+
+.jump{
+  justify-self: start; margin-top: 24px;
+  font-size: var(--step--1); font-weight: 600;
+  color: var(--ink-strong); background: var(--porcelain);
+  border: none; border-radius: 999px; padding: 12px 20px;
+  cursor: pointer; font-family: inherit;
+  transition: transform .14s var(--ease), opacity .14s var(--ease);
+}
+.jump:hover{ opacity: .88; }
+.jump:active{ transform: scale(.96); }
+
+/* ── Sections ──────────────────────────────────────────────────────────── */
+
+main{ padding-block: 40px 0; }
+section{ padding-block: 28px; border-top: 1px solid var(--hair); }
+section:first-child{ border-top: none; }
+h2{ font-size: var(--step-2); margin-bottom: 16px; }
+
+.rows{ display: grid; gap: 0; }
+.row{ display: flex; gap: 16px; justify-content: space-between; align-items: baseline; padding-block: 12px; border-bottom: 1px solid var(--hair-soft); }
+.row:last-child{ border-bottom: none; }
+.row dt{ color: var(--muted); font-size: var(--step--1); }
+.row dd{ margin: 0; text-align: right; font-weight: 600; }
+.row dd small{ display: block; font-weight: 400; font-size: var(--step--1); color: var(--muted); }
+
+/* One surface, used only where something is tappable. */
+.panel{ background: var(--card); border: 1px solid var(--hair); border-radius: var(--radius-1); padding: 20px; }
+.panel + .panel{ margin-top: var(--gap); }
+
+.copy{
+  display: flex; width: 100%; gap: 16px; align-items: center; justify-content: space-between;
+  background: none; border: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.copy .k{ font-size: var(--step--1); color: var(--muted); }
+.copy .v{ font-size: var(--step-1); font-weight: 700; word-break: break-all; }
+.copy .tag{ font-size: var(--step--1); font-weight: 600; color: var(--gold-deep); flex: none; transition: opacity .18s var(--ease); }
+.copy.done .tag{ color: var(--green); }
+.copy + .copy{ margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair-soft); }
+
+.link{
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
+  font-size: var(--step--1); font-weight: 700; color: var(--ink-strong);
+  background: var(--bone); border-radius: 999px; padding: 12px 20px;
+  text-decoration: none;
+  transition: transform .14s var(--ease), opacity .14s var(--ease);
+}
+.link:hover{ opacity: .85; }
+.link:active{ transform: scale(.96); }
+
+.reveal{
+  font: inherit; font-size: var(--step--1); font-weight: 700; color: var(--ink-strong);
+  background: var(--bone); border: none; border-radius: 999px; padding: 12px 20px; cursor: pointer;
+  transition: transform .14s var(--ease), opacity .14s var(--ease);
+}
+.reveal:active{ transform: scale(.96); }
+
+.code{ font-size: var(--step-2); font-weight: 800; letter-spacing: .02em; }
+
+.note{ color: var(--muted); font-size: var(--step--1); margin-top: 12px; }
+
+.prose{ color: var(--ink); white-space: pre-line; }
+.prose.soft{ color: var(--muted); }
+
+/* Gallery: a scroll strip on a phone, a grid once there is room. */
+.strip{
+  display: grid; grid-auto-flow: column; grid-auto-columns: 78%;
+  gap: var(--gap); overflow-x: auto; scroll-snap-type: x mandatory;
+  margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad);
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar{ display: none; }
+.strip button{
+  scroll-snap-align: center; border: none; padding: 0; background: var(--bone);
+  border-radius: var(--radius-2); overflow: hidden; aspect-ratio: 4 / 3; cursor: pointer;
+  transition: transform .18s var(--ease);
+}
+.strip button:active{ transform: scale(.98); }
+.strip img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Full-screen viewer */
+.viewer{
+  position: fixed; inset: 0; z-index: 10; background: var(--veil);
+  display: grid; place-items: center; padding: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s var(--ease);
+}
+.viewer.on{ opacity: 1; pointer-events: auto; }
+.viewer img{ max-width: 100%; max-height: 82svh; border-radius: var(--radius-2); display: block; }
+.viewer .close{
+  position: absolute; top: 14px; right: 14px;
+  font: inherit; font-size: var(--step--1); font-weight: 700;
+  color: var(--ink-strong); background: var(--porcelain);
+  border: none; border-radius: 999px; padding: 12px 16px; cursor: pointer;
+}
+.viewer .of{ position: absolute; bottom: 20px; font-size: var(--step--1); color: var(--on-veil); font-variant-numeric: tabular-nums; }
+
+footer{ padding-block: 32px 44px; color: var(--muted); font-size: var(--step--1); border-top: 1px solid var(--hair); }
+footer b{ color: var(--muted); font-weight: 600; }
+
+@media (min-width: 40rem){
+  :root{ --measure: 46rem; --pad: 32px; }
+  .strip{ grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .arrival h1{ max-width: 16ch; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .btn:active, .jump:active, .link:active, .reveal:active, .strip button:active{ transform: none; }
+}
+</style>
+</head>
+<body>
+
+<noscript>
+  <div class="wrap" style="padding-block:48px">
+    <p class="mark">Roam in Heels</p>
+    <h1>Your stay needs JavaScript</h1>
+    <p class="note">This page shows one booking and loads it only after you sign in, so there is nothing to show without scripting. Please open the link in a normal browser tab.</p>
+  </div>
+</noscript>
+
+<!-- Sign-in -->
+<div id="gate" class="gate wrap">
+  <p class="mark">Roam in Heels</p>
+  <h1>Your stay, in one place</h1>
+  <p>Sign in with your first name and the mobile number on your booking.</p>
+  <form class="form" id="form" novalidate>
+    <div class="field">
+      <label for="n">First name</label>
+      <input id="n" name="n" type="text" autocomplete="given-name" autocapitalize="words" placeholder="Priya" required>
+    </div>
+    <div class="field">
+      <label for="m">Mobile number</label>
+      <input id="m" name="m" type="tel" inputmode="numeric" autocomplete="tel" placeholder="98765 43210" required>
+    </div>
+    <p class="err" id="err" role="alert" aria-live="polite"></p>
+    <button class="btn" id="go" type="submit">Open my stay</button>
+  </form>
+</div>
+
+<!-- The stay -->
+<div id="stay" class="hidden">
+  <header class="stage">
+    <div class="shot" id="shot"></div>
+    <div></div>
+    <div class="arrival wrap">
+      <p class="mark">Roam in Heels</p>
+      <h1 id="hello">Welcome</h1>
+      <p class="where" id="where"></p>
+      <div class="count">
+        <p class="num" id="countNum"></p>
+        <p class="cap" id="countCap"></p>
+      </div>
+      <button class="jump" id="jump" type="button">See your stay details</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="secStay" class="wrap">
+      <h2>Your stay</h2>
+      <dl class="rows" id="stayRows"></dl>
+    </section>
+
+    <section id="secWifi" class="wrap hidden">
+      <h2>Wi-Fi</h2>
+      <div class="panel" id="wifiPanel"></div>
+      <p class="note">Tap either line to copy it.</p>
+    </section>
+
+    <section id="secWhere" class="wrap hidden">
+      <h2>Getting there</h2>
+      <div id="wherePanels"></div>
+    </section>
+
+    <section id="secFlat" class="wrap hidden">
+      <h2>The flat</h2>
+      <div class="strip" id="strip"></div>
+    </section>
+
+    <section id="secRules" class="wrap hidden">
+      <h2>House rules</h2>
+      <p class="prose" id="rules"></p>
+    </section>
+
+    <section id="secNear" class="wrap hidden">
+      <h2>Nearby</h2>
+      <p class="prose" id="near"></p>
+    </section>
+
+    <footer class="wrap">
+      <p>Anything you need, message the number that sent you this link. Have a lovely stay.</p>
+      <p style="margin-top:10px"><b>Roam in Heels</b></p>
+    </footer>
+  </main>
+</div>
+
+<div class="viewer" id="viewer" aria-hidden="true">
+  <button class="close" id="viewerClose" type="button">Close</button>
+  <p class="of" id="viewerOf"></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var qs = new URLSearchParams(location.search);
+  var B = qs.get('b') || '', T = qs.get('t') || '';
+  var $ = function (id) { return document.getElementById(id); };
+  var text = function (el, s) { el.textContent = s == null ? '' : String(s); };
+  var show = function (el) { el.classList.remove('hidden'); };
+
+  /* Remembered for this tab only, so a refresh or a tap back from the map
+     does not ask again, and a shared phone forgets at the end of the visit. */
+  var KEY = 'rih.stay.' + B;
+
+  /* ── Sign-in ── */
+  var form = $('form'), err = $('err'), go = $('go');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var n = $('n').value.trim(), m = $('m').value.trim();
+    if (!n || !m) { text(err, 'Please fill both.'); return; }
+    submit(n, m, true);
+  });
+
+  function submit(n, m, remember) {
+    go.disabled = true;
+    text(err, '');
+    text(go, 'Opening…');
+    var url = '?action=stayData&b=' + encodeURIComponent(B) + '&t=' + encodeURIComponent(T) +
+              '&n=' + encodeURIComponent(n) + '&m=' + encodeURIComponent(m);
+    fetch(url, { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) {
+          go.disabled = false;
+          text(go, 'Open my stay');
+          text(err, (d && d.error) || 'Something went wrong. Please try again.');
+          try { sessionStorage.removeItem(KEY); } catch (x) {}
+          return;
+        }
+        if (remember) { try { sessionStorage.setItem(KEY, JSON.stringify({ n: n, m: m })); } catch (x) {} }
+        render(d);
+      })
+      .catch(function () {
+        go.disabled = false;
+        text(go, 'Open my stay');
+        text(err, 'No connection. Please try again.');
+      });
+  }
+
+  /* An already-signed-in tab goes straight in. */
+  (function () {
+    if (!B || !T) { text(err, 'This link is not valid.'); go.disabled = true; return; }
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (x) {}
+    if (saved && saved.n && saved.m) submit(saved.n, saved.m, false);
+  })();
+
+  /* ── Render ── */
+  function render(d) {
+    $('gate').classList.add('hidden');
+    show($('stay'));
+    document.title = 'Your stay at Roam in Heels';
+
+    var unitLabel = d.unit.number ? 'Unit ' + d.unit.number : d.unit.name;
+    text($('hello'), 'Welcome, ' + d.guest.first);
+    text($('where'), [unitLabel, d.unit.location].filter(Boolean).join(', '));
+
+    /* Hero photograph: the first of the flat's own pictures. */
+    if (d.photos && d.photos.length) {
+      var img = new Image();
+      img.alt = unitLabel;
+      img.decoding = 'async';
+      img.src = d.photos[0];
+      $('shot').appendChild(img);
+    }
+
+    countdown(d.stay);
+    stayRows(d, unitLabel);
+    wifi(d.facts);
+    where(d.facts);
+    flat(d.photos, unitLabel);
+    prose('secRules', 'rules', d.facts.house_rules);
+    prose('secNear', 'near', [d.facts.nearby, d.facts.landmark].filter(Boolean).join('\n'));
+
+    $('jump').addEventListener('click', function () {
+      $('secStay').scrollIntoView({ behavior: motionOk() ? 'smooth' : 'auto', block: 'start' });
+    });
+  }
+
+  function motionOk() {
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /* ── Countdown ──
+     Times in the database are display strings the host typed ('2:00 PM'), so
+     the countdown is deliberately day-grained: it counts whole days to the
+     check-in date and never pretends to a precision the data does not have. */
+  function countdown(s) {
+    function tick() {
+      if (!s.inDate) { text($('countNum'), ''); text($('countCap'), ''); return; }
+      var today = s.today;
+      var days = dayDiff(today, s.inDate.iso);
+      var out = s.outDate ? dayDiff(today, s.outDate.iso) : null;
+      var num = $('countNum'), cap = $('countCap');
+      if (days > 1) { text(num, days + ' days to go'); text(cap, 'until you check in'); }
+      else if (days === 1) { text(num, 'Tomorrow'); text(cap, 'you check in' + (s.inTime ? ' from ' + s.inTime : '')); }
+      else if (days === 0) { text(num, 'Today'); text(cap, 'check-in' + (s.inTime ? ' from ' + s.inTime : '')); }
+      else if (out !== null && out > 1) { text(num, "You're in"); text(cap, out + ' nights left'); }
+      else if (out !== null && out === 1) { text(num, "You're in"); text(cap, 'last night, checkout tomorrow' + (s.outTime ? ' by ' + s.outTime : '')); }
+      else if (out !== null && out === 0) { text(num, 'Checkout today'); text(cap, s.outTime ? 'by ' + s.outTime : ''); }
+      else { text(num, 'Thank you for staying'); text(cap, 'we hope it was lovely'); }
+    }
+    tick();
+    setInterval(tick, 60000);
+  }
+
+  function dayDiff(fromIso, toIso) {
+    return Math.round((Date.parse(toIso + 'T00:00:00Z') - Date.parse(fromIso + 'T00:00:00Z')) / 86400000);
+  }
+
+  /* ── Your stay ── */
+  function stayRows(d, unitLabel) {
+    var s = d.stay, rows = [];
+    if (s.inDate)  rows.push(['Check-in',  longDate(s.inDate),  s.inTime  ? 'from ' + s.inTime : '']);
+    if (s.outDate) rows.push(['Check-out', longDate(s.outDate), s.outTime ? 'by ' + s.outTime : '']);
+    if (s.nights !== null) rows.push(['Nights', s.nights === 0 ? 'Day use' : String(s.nights), '']);
+    rows.push(['Your flat', unitLabel, d.unit.type || '']);
+    var who = d.guest.lead + (d.guest.co ? ' and ' + d.guest.co : '');
+    rows.push([d.guest.co ? 'Guests' : 'Guest', who, d.guest.guests ? d.guest.guests + ' staying' : '']);
+
+    var dl = $('stayRows');
+    rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'row';
+      var dt = document.createElement('dt'); text(dt, r[0]);
+      var dd = document.createElement('dd'); text(dd, r[1]);
+      if (r[2]) { var sm = document.createElement('small'); text(sm, r[2]); dd.appendChild(sm); }
+      row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
+    });
+  }
+
+  function longDate(p) { return p.weekday + ' ' + p.day + ' ' + p.month; }
+
+  /* ── Wi-Fi ── */
+  function wifi(f) {
+    if (!f.wifi_name && !f.wifi_password) return;
+    var panel = $('wifiPanel');
+    if (f.wifi_name)     panel.appendChild(copyRow('Network', f.wifi_name));
+    if (f.wifi_password) panel.appendChild(copyRow('Password', f.wifi_password));
+    show($('secWifi'));
+  }
+
+  function copyRow(label, value) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'copy';
+    var left = document.createElement('span');
+    var k = document.createElement('span'); k.className = 'k'; text(k, label);
+    var v = document.createElement('span'); v.className = 'v'; text(v, value);
+    left.appendChild(k); left.appendChild(document.createElement('br')); left.appendChild(v);
+    var tag = document.createElement('span'); tag.className = 'tag'; text(tag, 'Copy');
+    b.appendChild(left); b.appendChild(tag);
+    b.addEventListener('click', function () {
+      copy(value, function (ok) {
+        text(tag, ok ? 'Copied' : 'Press and hold to copy');
+        b.classList.toggle('done', ok);
+        setTimeout(function () { text(tag, 'Copy'); b.classList.remove('done'); }, 2000);
+      });
+    });
+    return b;
+  }
+
+  function copy(value, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () { done(true); }, function () { done(false); });
+      return;
+    }
+    done(false);
+  }
+
+  /* ── Getting there ── */
+  function where(f) {
+    var host = $('wherePanels'), any = false;
+    if (f.address) {
+      var p = panel('Address', f.address);
+      if (f.map_link) {
+        var a = document.createElement('a');
+        a.className = 'link'; a.href = f.map_link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        text(a, 'Open in Maps');
+        p.appendChild(a);
+      }
+      host.appendChild(p); any = true;
+    }
+    if (f.parking) { host.appendChild(panel('Parking', f.parking)); any = true; }
+    if (f.entry) {
+      var e = document.createElement('div'); e.className = 'panel';
+      var k = document.createElement('p'); k.className = 'k'; k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)';
+      text(k, 'Getting in');
+      var body = document.createElement('p'); body.className = 'prose code hidden'; text(body, f.entry);
+      var btn = document.createElement('button'); btn.className = 'reveal'; btn.type = 'button'; text(btn, 'Show entry details');
+      btn.style.marginTop = '10px';
+      btn.addEventListener('click', function () { show(body); btn.remove(); });
+      e.appendChild(k); e.appendChild(body); e.appendChild(btn);
+      host.appendChild(e); any = true;
+    }
+    if (any) show($('secWhere'));
+  }
+
+  function panel(label, value) {
+    var p = document.createElement('div'); p.className = 'panel';
+    var k = document.createElement('p'); k.style.color = 'var(--muted)'; k.style.fontSize = 'var(--step--1)'; text(k, label);
+    var v = document.createElement('p'); v.className = 'prose'; v.style.marginTop = '4px'; text(v, value);
+    p.appendChild(k); p.appendChild(v);
+    return p;
+  }
+
+  /* ── The flat, and the viewer ── */
+  function flat(photos, alt) {
+    if (!photos || photos.length < 2) return;
+    var strip = $('strip');
+    photos.forEach(function (src, i) {
+      var b = document.createElement('button'); b.type = 'button';
+      var im = new Image(); im.src = src; im.alt = alt + ', photograph ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
+      b.appendChild(im);
+      b.addEventListener('click', function () { open(i); });
+      strip.appendChild(b);
+    });
+    show($('secFlat'));
+
+    /* The viewer's picture element is built here rather than sitting empty in
+       the markup, so the page never ships one with no source. */
+    var viewer = $('viewer'), vOf = $('viewerOf'), at = 0;
+    var vImg = new Image();
+    vImg.id = 'viewerImg';
+    viewer.insertBefore(vImg, vOf);
+    function open(i) {
+      at = i; vImg.src = photos[i]; vImg.alt = alt;
+      text(vOf, (i + 1) + ' of ' + photos.length);
+      viewer.classList.add('on'); viewer.setAttribute('aria-hidden', 'false');
+      $('viewerClose').focus();
+    }
+    function close() { viewer.classList.remove('on'); viewer.setAttribute('aria-hidden', 'true'); }
+    function step(by) { at = (at + by + photos.length) % photos.length; open(at); }
+
+    $('viewerClose').addEventListener('click', close);
+    viewer.addEventListener('click', function (e) { if (e.target === viewer) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (!viewer.classList.contains('on')) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'ArrowLeft') step(-1);
+    });
+    var x0 = null;
+    viewer.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    viewer.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+      x0 = null;
+    }, { passive: true });
+  }
+
+  function prose(sectionId, bodyId, value) {
+    if (!value) return;
+    text($(bodyId), value);
+    show($(sectionId));
+  }
+})();
+</script>
+</body>
+</html>

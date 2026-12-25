@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BackHandler, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity,
+  BackHandler, Image, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TouchableOpacity,
   useWindowDimensions, View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -295,6 +295,7 @@ function Details({ row, c, b, stayProp, split, unit }: {
         {split || dealUnit || (b.prop && stayProp && b.prop !== stayProp)
           ? <Row label="Booked under" value={b.prop} tone={C.blue2} />
           : <Row label="Property" value={stayProp} />}
+        <GuestLinkRow row={row} pin={s.pin} />
       </Section>
 
       {deal && dealHost ? (
@@ -400,6 +401,65 @@ function Person({ name, role, age }: { name: string; role: string; age: string }
         <Text style={st.person} numberOfLines={1}>{name}</Text>
         <Text style={st.personSub}>{role + (age ? ' · ' + age + ' yrs' : '')}</Text>
       </View>
+    </View>
+  );
+}
+
+/* The guest's own stay page (worker/src/guest.js) — the link the host sends.
+ *
+ * The URL is fetched when the row opens, not when the button is pressed, for
+ * two reasons. On the web build the copy must happen inside the tap handler to
+ * count as a user gesture — Expo's own clipboard docs flag a WebKit bug that
+ * makes the Async Clipboard API unusable once an `await` has run first — and
+ * holding the URL already means the press is synchronous. On a phone there is
+ * no clipboard worth using anyway: the host is forwarding this to a guest on
+ * WhatsApp, so the native share sheet is the real destination. Neither path
+ * needs `expo-clipboard`, which keeps this out of the pinned dependency set.
+ */
+function GuestLinkRow({ row, pin }: { row: number; pin: string }) {
+  const [url, setUrl] = useState('');
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
+
+  useEffect(() => {
+    let alive = true;
+    api.stayLink(pin, row)
+      .then((r) => { if (alive && r && r.url) setUrl(r.url); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [row, pin]);
+
+  const send = () => {
+    if (!url) return;
+    if (Platform.OS === 'web') {
+      const nav: any = typeof navigator === 'undefined' ? null : navigator;
+      if (nav && nav.clipboard && nav.clipboard.writeText) {
+        nav.clipboard.writeText(url).then(
+          () => { setState('done'); setTimeout(() => setState('idle'), 2000); },
+          () => setState('failed'),
+        );
+      } else {
+        setState('failed');
+      }
+      return;
+    }
+    Share.share({ message: url }).catch(() => {});
+  };
+
+  const label = Platform.OS === 'web'
+    ? (state === 'done' ? 'Copied' : state === 'failed' ? 'Select it' : 'Copy link')
+    : 'Send link';
+
+  return (
+    <View style={st.row}>
+      <View style={{ flex: 1 }}>
+        <Text style={st.lbl}>Guest page</Text>
+        {/* Selectable so the link is still recoverable by hand if the browser
+            refuses the clipboard write. */}
+        <Text style={[st.idVal, { color: url ? C.bark : C.muted }]} numberOfLines={1} selectable>
+          {url || 'Preparing the link…'}
+        </Text>
+      </View>
+      <Btn kind="mini" title={label} onPress={send} disabled={!url} />
     </View>
   );
 }

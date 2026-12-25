@@ -31,6 +31,7 @@ import { inspectionSetup, listInspections, getInspection, saveInspectionArea, re
          reviewInspection, scoreInspectionPhoto, deleteInspection, aiTarget,
          saveInspectionStock, cleaningToday } from './inspections.js';
 import { stayReadyPage } from './stayready.js';
+import { guestPage, guestData, guestImage, stayLinkFor } from './guest.js';
 import { intakeResendEmail } from './bookingmail.js';
 import { clientIp, throttleCheck, recordFail, clearFails } from './throttle.js';
 import { uploadAvatar, deleteAvatar, getAvatar, avatarAt, avatarMap } from './avatars.js';
@@ -252,6 +253,21 @@ const worker = {
       if (p.action === 'album') return await albumPage(env, p, url.origin);
       if (p.action === 'albumImg') return await albumImage(env, p);
 
+      /* The guest's own stay page — one page per booking (see guest.js).
+         Pre-auth like the album, but in two parts: the page itself is a static
+         shell holding no booking data, and the booking is returned only to a
+         caller that passes the link's token AND the guest's own first name and
+         mobile number. Failures feed the same IP throttle as the owner's PIN,
+         which is why those three helpers are handed in rather than imported
+         there — the throttle stays owned by this router. */
+      if (p.action === 'stay') return guestPage();
+      if (p.action === 'stayData') {
+        return await guestData(env, p, {
+          throttleCheck, recordFail, clearFails, ip: clientIp(request),
+        });
+      }
+      if (p.action === 'stayImg') return await guestImage(env, p);
+
       /* Central sign-in + brute-force throttle. `user` is blank for the built-in
          owner account (the PIN secret), so pre-username clients still work. */
       const ip = clientIp(request);
@@ -415,6 +431,11 @@ const worker = {
         case 'setReviewStatus':   out = await setReviewStatus(env, pin, row, payload.status); break;
         case 'idStatus':          out = await idStatus(env); break;
         case 'idDocs':            out = await idDocs(env); break;
+        /* The guest stay link, minted here so the token's secret never leaves
+           the Worker. Gated on logs.read: anyone who can read the book can
+           already see this guest's name and number, which is exactly what the
+           link lets the guest type, so it grants no reach they lacked. */
+        case 'stayLink':          out = { ok: true, url: await stayLinkFor(env, row, url.origin) }; break;
         case 'listAttachments':   out = await listAttachments(env, row); break;
         case 'copyGuestIds':      out = await copyGuestIds(env, Number(payload.from), row, payload.pairs); break;
         case 'deleteAttachment':  out = await deleteAttachment(env, Number(p.id)); break;
