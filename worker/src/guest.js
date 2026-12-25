@@ -168,6 +168,19 @@ export async function guestData(env, p, deps) {
     },
     facts,
     coords: parseCoords(facts.coords),
+    /* The map preview is drawn only when a tile provider is configured.
+       OpenStreetMap's own servers refuse hotlinking from an app that is not
+       registered with them — they answer 403 with a "tile usage policy"
+       picture, which tiles a guest's screen with an error rather than failing
+       quietly. So no provider means no map, never a broken one.
+
+       To switch it on, set a tile URL template with {z}/{x}/{y} from a
+       provider whose terms cover this use, plus the attribution they require:
+         npx wrangler secret put MAP_TILE_URL
+         npx wrangler secret put MAP_ATTRIBUTION                          */
+    map: env.MAP_TILE_URL
+      ? { url: String(env.MAP_TILE_URL), by: String(env.MAP_ATTRIBUTION || '') }
+      : null,
     entryVisible,
     photos: photos.map((id) => `?action=stayImg&b=${row}&t=${encodeURIComponent(String(p.t))}&id=${id}`),
   };
@@ -215,17 +228,27 @@ export async function guestImage(env, p) {
    hotel wifi gets the page immediately and the brand face when it arrives. */
 import HTML from './guest.html';
 
-export function guestPage() {
+/* The https origin of the configured tile template, for the CSP. A template
+   that is not a parseable https URL is ignored rather than widening the policy
+   to something unintended. */
+function tileOrigin(env) {
+  try {
+    const u = new URL(String((env && env.MAP_TILE_URL) || '').replace(/\{[zxy]\}/g, '0'));
+    return u.protocol === 'https:' ? ' ' + u.origin : '';
+  } catch { return ''; }
+}
+
+export function guestPage(env) {
   return new Response(HTML, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-cache',
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy':
-        /* tile.openstreetmap.org serves the map preview's four tiles. Images
+        /* The map tiles' origin, and only when one is configured. Images
            only: no script, no frame, and the map is a plain <a> to the host's
-           own map link, so nothing on this page is driven by another origin. */
-        "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; " +
+           own map link, so nothing here is driven by another origin. */
+        "default-src 'self'; img-src 'self' data: blob:" + tileOrigin(env) + "; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
         "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
       'Referrer-Policy': 'no-referrer',

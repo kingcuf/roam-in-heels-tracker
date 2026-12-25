@@ -260,7 +260,7 @@ const worker = {
          mobile number. Failures feed the same IP throttle as the owner's PIN,
          which is why those three helpers are handed in rather than imported
          there — the throttle stays owned by this router. */
-      if (p.action === 'stay') return guestPage();
+      if (p.action === 'stay') return guestPage(env);
       if (p.action === 'stayData') {
         return await guestData(env, p, {
           throttleCheck, recordFail, clearFails, ip: clientIp(request),

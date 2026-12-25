@@ -660,7 +660,7 @@ footer b{ color: var(--muted); font-weight: 600; }
   function place(d) {
     var f = d.facts, host = $('wherePanels'), any = false;
 
-    if (d.coords) { host.appendChild(mapCard(d.coords, f.map_link)); any = true; }
+    if (d.coords && d.map && d.map.url) { host.appendChild(mapCard(d.coords, f.map_link, d.map)); any = true; }
 
     if (f.address) {
       var p = panel('Address', f.address);
@@ -702,7 +702,7 @@ footer b{ color: var(--muted); font-weight: 600; }
      and longitude, and the three neighbours towards the centre are placed
      around it. No API key, no script from anyone else, one <a> to the host's
      own map link for directions. */
-  function mapCard(c, href) {
+  function mapCard(c, href, prov) {
     var Z = 15, SIZE = 256, lat = c[0], lng = c[1];
     var n = Math.pow(2, Z);
     /* Slippy-map maths: the world at zoom z is 2^z tiles square. */
@@ -727,7 +727,12 @@ footer b{ color: var(--muted); font-weight: 600; }
         im.loading = 'lazy'; im.decoding = 'async'; im.alt = '';
         /* Off the top or bottom of the world there is no tile; the gap simply
            stays the card's background rather than a broken image. */
-        if (ty >= 0 && ty < n) im.src = 'https://tile.openstreetmap.org/' + Z + '/' + ((tx % n) + n) % n + '/' + ty + '.png';
+        if (ty >= 0 && ty < n) {
+          im.src = prov.url
+            .replace('{z}', Z)
+            .replace('{x}', ((tx % n) + n) % n)
+            .replace('{y}', ty);
+        }
         tiles.appendChild(im);
       }
     }
@@ -735,7 +740,7 @@ footer b{ color: var(--muted); font-weight: 600; }
     tiles.style.transform = 'translate(' + (-px) + 'px, ' + (-py) + 'px)';
 
     var pin = el('div', 'pin');
-    var by = el('div', 'by'); text(by, '\u00a9 OpenStreetMap');
+    var by = el('div', 'by'); text(by, prov.by || '');
     a.appendChild(tiles); a.appendChild(pin); a.appendChild(by);
     return a;
   }
